@@ -6,7 +6,8 @@ var HALF_OPTIONS = [
   { "label": "Week number", "value": "3" },
   { "label": "Battery %", "value": "4" },
   { "label": "Temperature °C", "value": "7" },
-  { "label": "Precipitation %", "value": "8" }
+  { "label": "Rain risk % (12h)", "value": "8" },
+  { "label": "Rain mm (12h)", "value": "9" }
 ];
 
 // Left fields additionally offer "wide" 4-digit values that fill the whole

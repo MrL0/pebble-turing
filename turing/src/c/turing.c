@@ -9,7 +9,7 @@
  *
  * The two rows flanking the time split into left/right 2-digit fields, each
  * configurable (Clay) to show the day, month, ISO week number, battery %,
- * temperature, precipitation %, or random digits. The left fields also offer
+ * temperature, rain risk/amount, or random digits. The left fields also offer
  * "wide" 4-digit values (year, step count) that fill the whole row, disabling
  * that row's right field. Weather comes from PebbleKit JS (Open-Meteo).
  **/
@@ -39,8 +39,9 @@
 #define FIELD_BATTERY 4
 #define FIELD_YEAR    5   // wide (4 digits)
 #define FIELD_STEPS   6   // wide (4 digits)
-#define FIELD_TEMP    7   // weather temperature (°C), from PebbleKit JS
-#define FIELD_PRECIP  8   // precipitation probability (%), from PebbleKit JS
+#define FIELD_TEMP       7   // weather temperature (°C), from PebbleKit JS
+#define FIELD_PRECIP_PCT 8   // rain risk over next 12h (%), from PebbleKit JS
+#define FIELD_PRECIP_MM  9   // rain amount over next 12h (mm), from PebbleKit JS
 
 // Digit weight options (must match "value" strings in src/pkjs/config.js).
 #define WEIGHT_NORMAL 0
@@ -54,9 +55,10 @@
 #define PERSIST_BR     4
 #define PERSIST_BT     5
 #define PERSIST_WEIGHT 6
-#define PERSIST_TEMP   7
-#define PERSIST_PRECIP 8
-#define PERSIST_TNBLUE 9
+#define PERSIST_TEMP       7
+#define PERSIST_PRECIP_PCT 8
+#define PERSIST_TNBLUE     9
+#define PERSIST_PRECIP_MM  10
 
 Window *my_window;
 Layer *time_box_layer;
@@ -84,10 +86,11 @@ static bool s_bt_invert    = true;
 static bool s_connected    = true;
 static int  s_weight       = WEIGHT_FAUX;
 
-// Latest weather from PebbleKit JS.
+// Latest weather from PebbleKit JS (-1 = not yet received -> shows random).
 static bool s_have_temp      = false;
 static int  s_weather_temp   = 0;    // °C (signed)
-static int  s_weather_precip = -1;   // precipitation probability, % (-1 = none)
+static int  s_precip_pct     = -1;   // rain risk over next 12h, %
+static int  s_precip_mm      = -1;   // rain amount over next 12h, mm
 static bool s_temp_neg_blue  = true; // colour sub-zero temperatures blue
 
 //forward declaration
@@ -271,9 +274,14 @@ static void compute_half(int type, struct tm *t, int *two) {
             v = s_weather_temp < 0 ? -s_weather_temp : s_weather_temp;
             if (v > 99) v = 99;                   // no sign glyph; sub-zero is shown blue
             break;
-        case FIELD_PRECIP:
-            if (s_weather_precip < 0) { two[0] = -1; two[1] = -1; return; }
-            v = s_weather_precip;
+        case FIELD_PRECIP_PCT:
+            if (s_precip_pct < 0) { two[0] = -1; two[1] = -1; return; }
+            v = s_precip_pct;
+            if (v > 99) v = 99;
+            break;
+        case FIELD_PRECIP_MM:
+            if (s_precip_mm < 0) { two[0] = -1; two[1] = -1; return; }
+            v = s_precip_mm;
             if (v > 99) v = 99;
             break;
         default:                                  // FIELD_RANDOM
@@ -476,8 +484,11 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
         persist_write_int(PERSIST_TEMP, s_weather_temp);
     }
 
-    t = dict_find(iter, MESSAGE_KEY_WEATHER_PRECIP);
-    if (t) { s_weather_precip = tuple_int(t); persist_write_int(PERSIST_PRECIP, s_weather_precip); }
+    t = dict_find(iter, MESSAGE_KEY_WEATHER_PRECIP_PCT);
+    if (t) { s_precip_pct = tuple_int(t); persist_write_int(PERSIST_PRECIP_PCT, s_precip_pct); }
+
+    t = dict_find(iter, MESSAGE_KEY_WEATHER_PRECIP_MM);
+    if (t) { s_precip_mm = tuple_int(t); persist_write_int(PERSIST_PRECIP_MM, s_precip_mm); }
 
     t = dict_find(iter, MESSAGE_KEY_TEMP_NEG_BLUE);
     if (t) { s_temp_neg_blue = (tuple_int(t) != 0); persist_write_bool(PERSIST_TNBLUE, s_temp_neg_blue); }
@@ -495,9 +506,10 @@ static void load_config(void) {
     if (persist_exists(PERSIST_BR))     s_bottom_right = persist_read_int(PERSIST_BR);
     if (persist_exists(PERSIST_BT))     s_bt_invert    = persist_read_bool(PERSIST_BT);
     if (persist_exists(PERSIST_WEIGHT)) s_weight       = persist_read_int(PERSIST_WEIGHT);
-    if (persist_exists(PERSIST_TEMP))   { s_weather_temp = persist_read_int(PERSIST_TEMP); s_have_temp = true; }
-    if (persist_exists(PERSIST_PRECIP)) s_weather_precip = persist_read_int(PERSIST_PRECIP);
-    if (persist_exists(PERSIST_TNBLUE)) s_temp_neg_blue  = persist_read_bool(PERSIST_TNBLUE);
+    if (persist_exists(PERSIST_TEMP))       { s_weather_temp = persist_read_int(PERSIST_TEMP); s_have_temp = true; }
+    if (persist_exists(PERSIST_PRECIP_PCT)) s_precip_pct    = persist_read_int(PERSIST_PRECIP_PCT);
+    if (persist_exists(PERSIST_PRECIP_MM))  s_precip_mm     = persist_read_int(PERSIST_PRECIP_MM);
+    if (persist_exists(PERSIST_TNBLUE))     s_temp_neg_blue = persist_read_bool(PERSIST_TNBLUE);
 }
 
 //

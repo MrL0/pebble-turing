@@ -31,7 +31,8 @@
       "BT_INVERT",
       "FONT_WEIGHT",
       "WEATHER_TEMP",
-      "WEATHER_PRECIP",
+      "WEATHER_PRECIP_PCT",
+      "WEATHER_PRECIP_MM",
       "TEMP_NEG_BLUE"
     ],
     "resources": {

@@ -4,33 +4,67 @@ var customClay = require('./custom-clay');
 var clay = new Clay(clayConfig, customClay);
 
 var WEATHER_REFRESH_MS = 30 * 60 * 1000;
+var PRECIP_HOURS = 12;
 
-function sendWeather(tempC, precipPct) {
+// Weather field values (must match src/c/turing.c / config.js).
+var WEATHER_FIELDS = [7, 8, 9];   // temperature, rain risk %, rain mm
+
+// True if any of the four row fields is currently set to a weather value.
+function weatherNeeded() {
+  var s = clay.getSettings();
+  var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT'];
+  for (var i = 0; i < keys.length; ++i) {
+    if (WEATHER_FIELDS.indexOf(parseInt(s[keys[i]], 10)) >= 0) return true;
+  }
+  return false;
+}
+
+function sendWeather(tempC, riskPct, rainMm) {
   Pebble.sendAppMessage({
     'WEATHER_TEMP': tempC,
-    'WEATHER_PRECIP': precipPct
+    'WEATHER_PRECIP_PCT': riskPct,
+    'WEATHER_PRECIP_MM': rainMm
   });
 }
 
-// Precipitation probability for the current hour (hourly series).
-function currentPrecip(data) {
-  if (!data.hourly || !data.hourly.precipitation_probability) return 0;
+// Index of the current hour within the hourly series.
+function hourIndex(data) {
   var times = data.hourly.time;
   var hour = data.current.time.slice(0, 13);   // "YYYY-MM-DDTHH"
   for (var i = 0; i < times.length; ++i) {
-    if (times[i].slice(0, 13) === hour) {
-      return data.hourly.precipitation_probability[i];
-    }
+    if (times[i].slice(0, 13) === hour) return i;
   }
-  return data.hourly.precipitation_probability[0];
+  return 0;
+}
+
+// Total rainfall (mm) over the next PRECIP_HOURS, rounded.
+function rainMm(data, idx) {
+  var arr = data.hourly.precipitation;
+  if (!arr) return 0;
+  var sum = 0;
+  for (var i = idx; i < idx + PRECIP_HOURS && i < arr.length; ++i) {
+    sum += arr[i] || 0;
+  }
+  return Math.round(sum);
+}
+
+// Highest precipitation probability (%) over the next PRECIP_HOURS.
+function rainRisk(data, idx) {
+  var arr = data.hourly.precipitation_probability;
+  if (!arr) return 0;
+  var max = 0;
+  for (var i = idx; i < idx + PRECIP_HOURS && i < arr.length; ++i) {
+    if (arr[i] > max) max = arr[i];
+  }
+  return max;
 }
 
 function fetchWeather(lat, lon) {
   var url = 'https://api.open-meteo.com/v1/forecast' +
             '?latitude=' + lat + '&longitude=' + lon +
             '&current=temperature_2m' +
-            '&hourly=precipitation_probability' +
-            '&timezone=auto&forecast_days=1';
+            '&hourly=precipitation,precipitation_probability' +
+            '&timezone=auto&forecast_days=2';
 
   var xhr = new XMLHttpRequest();
   xhr.open('GET', url, true);
@@ -38,8 +72,9 @@ function fetchWeather(lat, lon) {
   xhr.onload = function() {
     try {
       var data = JSON.parse(xhr.responseText);
+      var idx = hourIndex(data);
       var temp = Math.round(data.current.temperature_2m);
-      sendWeather(temp, currentPrecip(data));
+      sendWeather(temp, rainRisk(data, idx), rainMm(data, idx));
     } catch (e) {
       console.log('weather parse error: ' + e);
     }
@@ -49,7 +84,7 @@ function fetchWeather(lat, lon) {
 }
 
 function updateWeather() {
-  if (!navigator.geolocation) return;
+  if (!weatherNeeded() || !navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(
     function(pos) { fetchWeather(pos.coords.latitude, pos.coords.longitude); },
     function(err) { console.log('geolocation error: ' + err.message); },
@@ -61,3 +96,6 @@ Pebble.addEventListener('ready', function() {
   updateWeather();
   setInterval(updateWeather, WEATHER_REFRESH_MS);
 });
+
+// Refresh right away when the user changes which fields are shown.
+Pebble.addEventListener('webviewclosed', updateWeather);
