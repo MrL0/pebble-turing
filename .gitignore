@@ -11,5 +11,8 @@ reference/
 turing/build/
 turing/.lock-waf_linux_build
 
+# emulator screenshots
+pebble_screenshot_*.png
+
 # node
 turing/node_modules/

@@ -1,11 +1,18 @@
-var ROW_OPTIONS = [
-  { "label": "Off", "value": "0" },
-  { "label": "Date", "value": "1" },
-  { "label": "Year", "value": "2" },
+// Two-digit fields available on every half.
+var HALF_OPTIONS = [
+  { "label": "Random", "value": "0" },
+  { "label": "Day", "value": "1" },
+  { "label": "Month", "value": "2" },
   { "label": "Week number", "value": "3" },
-  { "label": "Battery %", "value": "4" },
-  { "label": "Steps", "value": "5" }
+  { "label": "Battery %", "value": "4" }
 ];
+
+// Left fields additionally offer "wide" 4-digit values that fill the whole
+// row (and disable the matching right field).
+var LEFT_OPTIONS = HALF_OPTIONS.concat([
+  { "label": "Year (fills row)", "value": "5" },
+  { "label": "Steps (fills row)", "value": "6" }
+]);
 
 module.exports = [
   { "type": "heading", "defaultValue": "Turing" },
@@ -13,29 +20,45 @@ module.exports = [
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Display rows" },
+      { "type": "heading", "defaultValue": "Display fields" },
+      { "type": "text", "defaultValue": "The rows above and below the time split into a left and right half (two digits each). A \"fills row\" choice on the left takes the whole row." },
       {
         "type": "select",
-        "messageKey": "TOP_ROW",
-        "label": "Above the time",
+        "messageKey": "TOP_LEFT",
+        "label": "Top · left",
         "defaultValue": "1",
-        "options": ROW_OPTIONS
+        "options": LEFT_OPTIONS
       },
       {
         "type": "select",
-        "messageKey": "BOTTOM_ROW",
-        "label": "Below the time",
+        "messageKey": "TOP_RIGHT",
+        "label": "Top · right",
         "defaultValue": "2",
-        "options": ROW_OPTIONS
+        "options": HALF_OPTIONS
       },
       {
         "type": "select",
-        "messageKey": "DATE_FORMAT",
-        "label": "Date format",
+        "messageKey": "BOTTOM_LEFT",
+        "label": "Bottom · left",
+        "defaultValue": "5",
+        "options": LEFT_OPTIONS
+      },
+      {
+        "type": "select",
+        "messageKey": "BOTTOM_RIGHT",
+        "label": "Bottom · right",
         "defaultValue": "0",
+        "options": HALF_OPTIONS
+      },
+      {
+        "type": "select",
+        "messageKey": "FONT_WEIGHT",
+        "label": "Digit weight",
+        "defaultValue": "1",
         "options": [
-          { "label": "Day · Month", "value": "0" },
-          { "label": "Month · Day", "value": "1" }
+          { "label": "Normal", "value": "0" },
+          { "label": "Faux-bold", "value": "1" },
+          { "label": "Bold", "value": "2" }
         ]
       }
     ]

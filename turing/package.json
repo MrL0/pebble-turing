@@ -24,10 +24,12 @@
       "health"
     ],
     "messageKeys": [
-      "TOP_ROW",
-      "BOTTOM_ROW",
-      "DATE_FORMAT",
-      "BT_INVERT"
+      "TOP_LEFT",
+      "TOP_RIGHT",
+      "BOTTOM_LEFT",
+      "BOTTOM_RIGHT",
+      "BT_INVERT",
+      "FONT_WEIGHT"
     ],
     "resources": {
       "media": []
