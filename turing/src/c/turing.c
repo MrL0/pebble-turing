@@ -104,6 +104,12 @@ static GColor current_bg(void) {
     return (s_bt_invert && !s_connected) ? GColorWhite : GColorBlack;
 }
 
+// Touch diagnostic: the time bar reports the touch state on hardware.
+//   red   = touch_service_is_enabled() is false (firmware doesn't grant touch)
+//   green = touch is enabled (firmware grants it; events should arrive)
+//   blue  = a touchdown was actually delivered to the app (touch fully works)
+static bool s_tap_seen = false;
+
 //
 // Highlight bar (red) for the current time row.
 //
@@ -112,7 +118,13 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
     GPoint c = grect_center_point(&bounds);
     GRect r = GRect(bounds.origin.x, c.y - TIME_BAR_HALF, bounds.size.w, TIME_BAR_H);
 
-    graphics_context_set_fill_color(ctx, GColorRed);
+    GColor color;
+    if (s_tap_seen) {
+        color = GColorBlue;
+    } else {
+        color = touch_service_is_enabled() ? GColorGreen : GColorRed;
+    }
+    graphics_context_set_fill_color(ctx, color);
     graphics_fill_rect(ctx, r, 0, GCornerNone);
 }
 
@@ -438,6 +450,25 @@ static void bt_handler(bool connected) {
     apply_colors();
 }
 
+// --- Touch exploration (temporary): log raw touch events to characterise
+// what the emery touchscreen delivers (event types, coordinates, rate). ---
+static void touch_handler(const TouchEvent *event, void *context) {
+    const char *name = "?";
+    switch (event->type) {
+        case TouchEvent_Touchdown:      name = "DOWN"; break;
+        case TouchEvent_Liftoff:        name = "UP";   break;
+        case TouchEvent_PositionUpdate: name = "MOVE"; break;
+    }
+    APP_LOG(APP_LOG_LEVEL_INFO, "touch %s x=%d y=%d t=%ld",
+            name, event->x, event->y, (long)time_ms(NULL, NULL));
+
+    // Visible test: latch the bar to blue once a touchdown is delivered.
+    if (event->type == TouchEvent_Touchdown) {
+        s_tap_seen = true;
+        layer_mark_dirty(time_box_layer);
+    }
+}
+
 // Clay sends select values as strings and toggles as ints; normalise.
 static int32_t tuple_int(Tuple *t) {
     switch (t->type) {
@@ -586,6 +617,10 @@ void handle_init(void)
     });
     apply_colors();
 
+    // Touch exploration (temporary).
+    APP_LOG(APP_LOG_LEVEL_INFO, "touch_service_is_enabled=%d", touch_service_is_enabled());
+    touch_service_subscribe(touch_handler, NULL);
+
     // Config message handling.
     app_message_register_inbox_received(inbox_received);
     app_message_open(256, 64);
@@ -600,6 +635,7 @@ void handle_init(void)
 void handle_deinit(void)
 {
     tick_timer_service_unsubscribe();
+    touch_service_unsubscribe();
     connection_service_unsubscribe();
 
     for (int i = 0; i < 4; ++i)
