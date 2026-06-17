@@ -4,7 +4,9 @@ var HALF_OPTIONS = [
   { "label": "Day", "value": "1" },
   { "label": "Month", "value": "2" },
   { "label": "Week number", "value": "3" },
-  { "label": "Battery %", "value": "4" }
+  { "label": "Battery %", "value": "4" },
+  { "label": "Temperature °C", "value": "7" },
+  { "label": "Precipitation %", "value": "8" }
 ];
 
 // Left fields additionally offer "wide" 4-digit values that fill the whole
@@ -60,6 +62,19 @@ module.exports = [
           { "label": "Faux-bold", "value": "1" },
           { "label": "Bold", "value": "2" }
         ]
+      }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Weather" },
+      { "type": "text", "defaultValue": "Temperature and precipitation come from your phone's location (Open-Meteo)." },
+      {
+        "type": "toggle",
+        "messageKey": "TEMP_NEG_BLUE",
+        "label": "Show negative temperatures in blue",
+        "defaultValue": true
       }
     ]
   },

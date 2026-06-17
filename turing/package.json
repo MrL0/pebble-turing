@@ -29,7 +29,10 @@
       "BOTTOM_LEFT",
       "BOTTOM_RIGHT",
       "BT_INVERT",
-      "FONT_WEIGHT"
+      "FONT_WEIGHT",
+      "WEATHER_TEMP",
+      "WEATHER_PRECIP",
+      "TEMP_NEG_BLUE"
     ],
     "resources": {
       "media": []

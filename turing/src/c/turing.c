@@ -8,9 +8,10 @@
  * digits with the current 24h time highlighted in a red bar.
  *
  * The two rows flanking the time split into left/right 2-digit fields, each
- * configurable (Clay) to show the day, month, ISO week number, battery %, or
- * random digits. The left fields also offer "wide" 4-digit values (year, step
- * count) that fill the whole row, disabling that row's right field.
+ * configurable (Clay) to show the day, month, ISO week number, battery %,
+ * temperature, precipitation %, or random digits. The left fields also offer
+ * "wide" 4-digit values (year, step count) that fill the whole row, disabling
+ * that row's right field. Weather comes from PebbleKit JS (Open-Meteo).
  **/
 #include <pebble.h>
 #include <stdlib.h>
@@ -38,6 +39,8 @@
 #define FIELD_BATTERY 4
 #define FIELD_YEAR    5   // wide (4 digits)
 #define FIELD_STEPS   6   // wide (4 digits)
+#define FIELD_TEMP    7   // weather temperature (°C), from PebbleKit JS
+#define FIELD_PRECIP  8   // precipitation probability (%), from PebbleKit JS
 
 // Digit weight options (must match "value" strings in src/pkjs/config.js).
 #define WEIGHT_NORMAL 0
@@ -51,9 +54,13 @@
 #define PERSIST_BR     4
 #define PERSIST_BT     5
 #define PERSIST_WEIGHT 6
+#define PERSIST_TEMP   7
+#define PERSIST_PRECIP 8
+#define PERSIST_TNBLUE 9
 
 Window *my_window;
 Layer *time_box_layer;
+Layer *weather_layer;
 TextLayer *text_layer[4];
 PropertyAnimation *animations[4] = {0};
 GRect to_rect[4];
@@ -77,6 +84,12 @@ static bool s_bt_invert    = true;
 static bool s_connected    = true;
 static int  s_weight       = WEIGHT_FAUX;
 
+// Latest weather from PebbleKit JS.
+static bool s_have_temp      = false;
+static int  s_weather_temp   = 0;    // °C (signed)
+static int  s_weather_precip = -1;   // precipitation probability, % (-1 = none)
+static bool s_temp_neg_blue  = true; // colour sub-zero temperatures blue
+
 //forward declaration
 void display_time(struct tm* tick_time);
 void fill_digits(int i);
@@ -98,6 +111,53 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
 
     graphics_context_set_fill_color(ctx, GColorRed);
     graphics_fill_rect(ctx, r, 0, GCornerNone);
+}
+
+// Redraw one temperature half-row in blue, covering the white sliding digit.
+// (left/top pick which two columns and which band, matching the settled
+// position of the column digits.)
+static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, bool top,
+                           const char *txt, GFont font) {
+    int colw = bounds.size.w / 4;
+    int center = bounds.size.h / 2;
+    int x = left ? 0 : 2 * colw;
+    int y = top ? (center - DIGIT_CENTER_OFF - DIGIT_ROW_H)
+                : (center - DIGIT_CENTER_OFF + DIGIT_ROW_H);
+    GRect r = GRect(x, y, 2 * colw, DIGIT_ROW_H);
+
+    graphics_context_set_fill_color(ctx, current_bg());
+    graphics_fill_rect(ctx, r, 0, GCornerNone);
+
+    graphics_context_set_text_color(ctx, GColorBlue);
+    graphics_draw_text(ctx, txt, font, r, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    if (s_weight == WEIGHT_FAUX) {
+        r.origin.x += BOLD_OFFSET;
+        graphics_draw_text(ctx, txt, font, r, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    }
+}
+
+//
+// Overlay that recolours sub-zero temperature fields blue (the LECO font has
+// no minus glyph, so blue is the sign indicator).
+//
+void weather_layer_update_proc(Layer *layer, GContext *ctx) {
+    if (!s_temp_neg_blue || !s_have_temp || s_weather_temp >= 0) return;
+
+    int v = -s_weather_temp;
+    if (v > 99) v = 99;
+    char txt[3];
+    snprintf(txt, sizeof(txt), "%02d", v);
+
+    const char *key = (s_weight == WEIGHT_BOLD)
+        ? FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM
+        : FONT_KEY_LECO_60_NUMBERS_AM_PM;
+    GFont font = fonts_get_system_font(key);
+    GRect bounds = layer_get_bounds(layer);
+
+    if (s_top_left     == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  true,  txt, font);
+    if (s_top_right    == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, true,  txt, font);
+    if (s_bottom_left  == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  false, txt, font);
+    if (s_bottom_right == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, false, txt, font);
 }
 
 // Write char c at line position p (even index) in a column, keeping the
@@ -206,6 +266,16 @@ static void compute_half(int type, struct tm *t, int *two) {
             v = battery_state_service_peek().charge_percent;
             if (v > 99) v = 99;                   // 100 -> 99 so it fits 2 digits
             break;
+        case FIELD_TEMP:
+            if (!s_have_temp) { two[0] = -1; two[1] = -1; return; }
+            v = s_weather_temp < 0 ? -s_weather_temp : s_weather_temp;
+            if (v > 99) v = 99;                   // no sign glyph; sub-zero is shown blue
+            break;
+        case FIELD_PRECIP:
+            if (s_weather_precip < 0) { two[0] = -1; two[1] = -1; return; }
+            v = s_weather_precip;
+            if (v > 99) v = 99;
+            break;
         default:                                  // FIELD_RANDOM
             two[0] = -1; two[1] = -1;
             return;
@@ -268,6 +338,8 @@ void display_time(struct tm* tick_time) {
     change_digits(1, h%10, top[1], btm[1]);
     change_digits(2, m/10, top[2], btm[2]);
     change_digits(3, m%10, top[3], btm[3]);
+
+    if (weather_layer) layer_mark_dirty(weather_layer);
 }
 
 void handle_minute_tick(struct tm* tick_time, TimeUnits units_changed) {
@@ -334,6 +406,7 @@ static void apply_colors(void) {
         text_layer_set_text_color(text_layer_b[i], fg);
     }
     layer_mark_dirty(time_box_layer);
+    if (weather_layer) layer_mark_dirty(weather_layer);
 }
 
 // Apply the selected digit weight: Normal/Bold use a single column in the
@@ -396,6 +469,19 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     t = dict_find(iter, MESSAGE_KEY_FONT_WEIGHT);
     if (t) { s_weight = tuple_int(t); persist_write_int(PERSIST_WEIGHT, s_weight); }
 
+    t = dict_find(iter, MESSAGE_KEY_WEATHER_TEMP);
+    if (t) {
+        s_weather_temp = tuple_int(t);
+        s_have_temp = true;
+        persist_write_int(PERSIST_TEMP, s_weather_temp);
+    }
+
+    t = dict_find(iter, MESSAGE_KEY_WEATHER_PRECIP);
+    if (t) { s_weather_precip = tuple_int(t); persist_write_int(PERSIST_PRECIP, s_weather_precip); }
+
+    t = dict_find(iter, MESSAGE_KEY_TEMP_NEG_BLUE);
+    if (t) { s_temp_neg_blue = (tuple_int(t) != 0); persist_write_bool(PERSIST_TNBLUE, s_temp_neg_blue); }
+
     apply_weight();
     apply_colors();
     time_t now = time(NULL);
@@ -409,6 +495,9 @@ static void load_config(void) {
     if (persist_exists(PERSIST_BR))     s_bottom_right = persist_read_int(PERSIST_BR);
     if (persist_exists(PERSIST_BT))     s_bt_invert    = persist_read_bool(PERSIST_BT);
     if (persist_exists(PERSIST_WEIGHT)) s_weight       = persist_read_int(PERSIST_WEIGHT);
+    if (persist_exists(PERSIST_TEMP))   { s_weather_temp = persist_read_int(PERSIST_TEMP); s_have_temp = true; }
+    if (persist_exists(PERSIST_PRECIP)) s_weather_precip = persist_read_int(PERSIST_PRECIP);
+    if (persist_exists(PERSIST_TNBLUE)) s_temp_neg_blue  = persist_read_bool(PERSIST_TNBLUE);
 }
 
 //
@@ -473,6 +562,11 @@ void handle_init(void)
 
     apply_weight();
 
+    // Overlay (topmost) that recolours sub-zero temperature fields blue.
+    weather_layer = layer_create(frame);
+    layer_set_update_proc(weather_layer, weather_layer_update_proc);
+    layer_add_child(root_layer, weather_layer);
+
     // Phone (Bluetooth) connection state for colour inversion.
     s_connected = connection_service_peek_pebble_app_connection();
     connection_service_subscribe((ConnectionHandlers){
@@ -505,6 +599,7 @@ void handle_deinit(void)
         if (animations_b[i])
             property_animation_destroy(animations_b[i]);
     }
+    layer_destroy(weather_layer);
     layer_destroy(time_box_layer);
     window_destroy(my_window);
 }

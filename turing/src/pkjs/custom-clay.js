@@ -6,7 +6,8 @@ module.exports = function() {
   function sync(leftKey, rightKey) {
     var left = clayConfig.getItemByMessageKey(leftKey);
     var right = clayConfig.getItemByMessageKey(rightKey);
-    if (parseInt(left.get(), 10) >= 5) {
+    var v = parseInt(left.get(), 10);
+    if (v === 5 || v === 6) {   // Year / Steps fill the whole row
       right.disable();
     } else {
       right.enable();
