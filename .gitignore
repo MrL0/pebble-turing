@@ -1,0 +1,15 @@
+# direnv / nix
+.direnv/
+
+# editor / tooling
+.claude/
+
+# external reference material (kept local only)
+reference/
+
+# Pebble build output
+turing/build/
+turing/.lock-waf_linux_build
+
+# node
+turing/node_modules/
