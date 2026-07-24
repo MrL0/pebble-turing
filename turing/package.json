@@ -18,7 +18,7 @@
       "emery"
     ],
     "watchapp": {
-      "watchface": true
+      "watchface": false
     },
     "capabilities": [
       "health"
@@ -28,6 +28,10 @@
       "TOP_RIGHT",
       "BOTTOM_LEFT",
       "BOTTOM_RIGHT",
+      "OUTER_TOP_LEFT",
+      "OUTER_TOP_RIGHT",
+      "OUTER_BOTTOM_LEFT",
+      "OUTER_BOTTOM_RIGHT",
       "BT_INVERT",
       "FONT_WEIGHT",
       "WEATHER_TEMP",

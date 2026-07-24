@@ -17,6 +17,30 @@ var LEFT_OPTIONS = HALF_OPTIONS.concat([
   { "label": "Steps (fills row)", "value": "6" }
 ]);
 
+// One configurable row: a heading plus its left (wide-capable) and right halves.
+function rowSection(title, keyPrefix, leftDefault, rightDefault) {
+  return {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": title },
+      {
+        "type": "select",
+        "messageKey": keyPrefix + "_LEFT",
+        "label": "Left half",
+        "defaultValue": leftDefault,
+        "options": LEFT_OPTIONS
+      },
+      {
+        "type": "select",
+        "messageKey": keyPrefix + "_RIGHT",
+        "label": "Right half",
+        "defaultValue": rightDefault,
+        "options": HALF_OPTIONS
+      }
+    ]
+  };
+}
+
 module.exports = [
   { "type": "heading", "defaultValue": "Turing" },
   { "type": "text", "defaultValue": "A Slides-of-Time-style watchface for Pebble Time 2." },
@@ -24,35 +48,18 @@ module.exports = [
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Display fields" },
-      { "type": "text", "defaultValue": "The rows above and below the time split into a left and right half (two digits each). A \"fills row\" choice on the left takes the whole row." },
-      {
-        "type": "select",
-        "messageKey": "TOP_LEFT",
-        "label": "Top · left",
-        "defaultValue": "1",
-        "options": LEFT_OPTIONS
-      },
-      {
-        "type": "select",
-        "messageKey": "TOP_RIGHT",
-        "label": "Top · right",
-        "defaultValue": "2",
-        "options": HALF_OPTIONS
-      },
-      {
-        "type": "select",
-        "messageKey": "BOTTOM_LEFT",
-        "label": "Bottom · left",
-        "defaultValue": "5",
-        "options": LEFT_OPTIONS
-      },
-      {
-        "type": "select",
-        "messageKey": "BOTTOM_RIGHT",
-        "label": "Bottom · right",
-        "defaultValue": "0",
-        "options": HALF_OPTIONS
-      },
+      { "type": "text", "defaultValue": "Each row around the time splits into a left and right half (two digits each). A \"fills row\" choice on the left takes the whole row. Rows are listed top-to-bottom; the outer rows (lines 2 & 6) are revealed by dragging." }
+    ]
+  },
+  rowSection("Outer top (line 2)", "OUTER_TOP", "3", "4"),
+  rowSection("Top (line 3)", "TOP", "1", "2"),
+  { "type": "section", "items": [ { "type": "text", "defaultValue": "··· TIME (line 4) ···" } ] },
+  rowSection("Bottom (line 5)", "BOTTOM", "5", "0"),
+  rowSection("Outer bottom (line 6)", "OUTER_BOTTOM", "6", "0"),
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Digits" },
       {
         "type": "select",
         "messageKey": "FONT_WEIGHT",

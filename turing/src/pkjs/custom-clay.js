@@ -15,13 +15,16 @@ module.exports = function() {
   }
 
   function syncAll() {
+    sync('OUTER_TOP_LEFT', 'OUTER_TOP_RIGHT');
     sync('TOP_LEFT', 'TOP_RIGHT');
     sync('BOTTOM_LEFT', 'BOTTOM_RIGHT');
+    sync('OUTER_BOTTOM_LEFT', 'OUTER_BOTTOM_RIGHT');
   }
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function() {
-    clayConfig.getItemByMessageKey('TOP_LEFT').on('change', syncAll);
-    clayConfig.getItemByMessageKey('BOTTOM_LEFT').on('change', syncAll);
+    ['OUTER_TOP_LEFT', 'TOP_LEFT', 'BOTTOM_LEFT', 'OUTER_BOTTOM_LEFT'].forEach(function(key) {
+      clayConfig.getItemByMessageKey(key).on('change', syncAll);
+    });
     syncAll();
   });
 };

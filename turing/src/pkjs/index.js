@@ -12,7 +12,9 @@ var WEATHER_FIELDS = [7, 8, 9];   // temperature, rain risk %, rain mm
 // True if any of the four row fields is currently set to a weather value.
 function weatherNeeded() {
   var s = clay.getSettings();
-  var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT'];
+  var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT',
+              'OUTER_TOP_LEFT', 'OUTER_TOP_RIGHT',
+              'OUTER_BOTTOM_LEFT', 'OUTER_BOTTOM_RIGHT'];
   for (var i = 0; i < keys.length; ++i) {
     if (WEATHER_FIELDS.indexOf(parseInt(s[keys[i]], 10)) >= 0) return true;
   }

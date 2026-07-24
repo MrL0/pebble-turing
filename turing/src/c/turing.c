@@ -59,6 +59,10 @@
 #define PERSIST_PRECIP_PCT 8
 #define PERSIST_TNBLUE     9
 #define PERSIST_PRECIP_MM  10
+#define PERSIST_OTL    11   // outer top left
+#define PERSIST_OTR    12   // outer top right
+#define PERSIST_OBL    13   // outer bottom left
+#define PERSIST_OBR    14   // outer bottom right
 
 Window *my_window;
 Layer *time_box_layer;
@@ -77,11 +81,17 @@ char digits[4][40], digitsBkup[4][40];
 int offsets[4][10];
 int order[4][10];
 
-// Config state: the four configurable half-rows flanking the time.
+// Config state: the configurable half-rows flanking the time. The "outer"
+// rows (line 2 above, line 6 below) sit one row further out than the top/
+// bottom rows and are revealed by dragging.
+static int  s_outer_top_left     = FIELD_WEEK;
+static int  s_outer_top_right    = FIELD_BATTERY;
 static int  s_top_left     = FIELD_DAY;
 static int  s_top_right    = FIELD_MONTH;
 static int  s_bottom_left  = FIELD_YEAR;    // wide: fills the whole bottom row
 static int  s_bottom_right = FIELD_RANDOM;  // ignored while bottom-left is wide
+static int  s_outer_bottom_left  = FIELD_STEPS;   // wide: fills the whole row
+static int  s_outer_bottom_right = FIELD_RANDOM;  // ignored while left is wide
 static bool s_bt_invert    = true;
 static bool s_connected    = true;
 static int  s_weight       = WEIGHT_FAUX;
@@ -117,15 +127,14 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
 }
 
 // Redraw one temperature half-row in blue, covering the white sliding digit.
-// (left/top pick which two columns and which band, matching the settled
-// position of the column digits.)
-static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, bool top,
+// (left picks which two columns; row_off is the row's whole-row offset from the
+// time in DIGIT_ROW_H units: -1 top, +1 bottom, -2 outer top, +2 outer bottom.)
+static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, int row_off,
                            const char *txt, GFont font) {
     int colw = bounds.size.w / 4;
     int center = bounds.size.h / 2;
     int x = left ? 0 : 2 * colw;
-    int y = top ? (center - DIGIT_CENTER_OFF - DIGIT_ROW_H)
-                : (center - DIGIT_CENTER_OFF + DIGIT_ROW_H);
+    int y = center - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H;
     GRect r = GRect(x, y, 2 * colw, DIGIT_ROW_H);
 
     graphics_context_set_fill_color(ctx, current_bg());
@@ -157,10 +166,14 @@ void weather_layer_update_proc(Layer *layer, GContext *ctx) {
     GFont font = fonts_get_system_font(key);
     GRect bounds = layer_get_bounds(layer);
 
-    if (s_top_left     == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  true,  txt, font);
-    if (s_top_right    == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, true,  txt, font);
-    if (s_bottom_left  == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  false, txt, font);
-    if (s_bottom_right == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, false, txt, font);
+    if (s_outer_top_left     == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  -2, txt, font);
+    if (s_outer_top_right    == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, -2, txt, font);
+    if (s_top_left           == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  -1, txt, font);
+    if (s_top_right          == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, -1, txt, font);
+    if (s_bottom_left        == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,   1, txt, font);
+    if (s_bottom_right       == FIELD_TEMP) draw_blue_temp(ctx, bounds, false,  1, txt, font);
+    if (s_outer_bottom_left  == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,   2, txt, font);
+    if (s_outer_bottom_right == FIELD_TEMP) draw_blue_temp(ctx, bounds, false,  2, txt, font);
 }
 
 // Write char c at line position p (even index) in a column, keeping the
@@ -224,16 +237,22 @@ void set_digit(int col, int num) {
 }
 
 /**
- * Change the digits in given column.
+ * Change the digits in given column. Each num is a digit (or -1 to leave the
+ * scrambled digit) placed a whole number of rows from the centred time digit:
+ * outer rows (line 2/6) sit two rows out, the top/bottom rows one row out.
  * @param col column to change.
  * @param numTime one of the hhmm (time) digits.
- * @param numTop digit (or -1) shown in the row above the time.
- * @param numBtm digit (or -1) shown in the row below the time.
+ * @param numOTop digit for the outer top row (line 2), two rows above the time.
+ * @param numTop  digit for the top row (line 3), one row above the time.
+ * @param numBtm  digit for the bottom row (line 5), one row below the time.
+ * @param numOBtm digit for the outer bottom row (line 6), two rows below.
  **/
-void change_digits(int col, int numTime, int numTop, int numBtm)
+void change_digits(int col, int numTime, int numOTop, int numTop, int numBtm, int numOBtm)
 {
-    change_digit(col, numTime, numTop, -2);
-    change_digit(col, numTime, numBtm, 2);
+    change_digit(col, numTime, numOTop, -4);
+    change_digit(col, numTime, numTop,  -2);
+    change_digit(col, numTime, numBtm,   2);
+    change_digit(col, numTime, numOBtm,  4);
     set_digit(col, numTime);
 }
 
@@ -340,14 +359,16 @@ void display_time(struct tm* tick_time) {
     //restore digits:
     memcpy(digits, digitsBkup, (4*40));
 
-    int top[4], btm[4];
-    compute_row(s_top_left,    s_top_right,    tick_time, top);
-    compute_row(s_bottom_left, s_bottom_right, tick_time, btm);
+    int otop[4], top[4], btm[4], obtm[4];
+    compute_row(s_outer_top_left,    s_outer_top_right,    tick_time, otop);
+    compute_row(s_top_left,          s_top_right,          tick_time, top);
+    compute_row(s_bottom_left,       s_bottom_right,       tick_time, btm);
+    compute_row(s_outer_bottom_left, s_outer_bottom_right, tick_time, obtm);
 
-    change_digits(0, h/10, top[0], btm[0]);
-    change_digits(1, h%10, top[1], btm[1]);
-    change_digits(2, m/10, top[2], btm[2]);
-    change_digits(3, m%10, top[3], btm[3]);
+    change_digits(0, h/10, otop[0], top[0], btm[0], obtm[0]);
+    change_digits(1, h%10, otop[1], top[1], btm[1], obtm[1]);
+    change_digits(2, m/10, otop[2], top[2], btm[2], obtm[2]);
+    change_digits(3, m%10, otop[3], top[3], btm[3], obtm[3]);
 
     if (weather_layer) layer_mark_dirty(weather_layer);
 }
@@ -561,6 +582,18 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     t = dict_find(iter, MESSAGE_KEY_BOTTOM_RIGHT);
     if (t) { s_bottom_right = tuple_int(t); persist_write_int(PERSIST_BR, s_bottom_right); }
 
+    t = dict_find(iter, MESSAGE_KEY_OUTER_TOP_LEFT);
+    if (t) { s_outer_top_left = tuple_int(t); persist_write_int(PERSIST_OTL, s_outer_top_left); }
+
+    t = dict_find(iter, MESSAGE_KEY_OUTER_TOP_RIGHT);
+    if (t) { s_outer_top_right = tuple_int(t); persist_write_int(PERSIST_OTR, s_outer_top_right); }
+
+    t = dict_find(iter, MESSAGE_KEY_OUTER_BOTTOM_LEFT);
+    if (t) { s_outer_bottom_left = tuple_int(t); persist_write_int(PERSIST_OBL, s_outer_bottom_left); }
+
+    t = dict_find(iter, MESSAGE_KEY_OUTER_BOTTOM_RIGHT);
+    if (t) { s_outer_bottom_right = tuple_int(t); persist_write_int(PERSIST_OBR, s_outer_bottom_right); }
+
     t = dict_find(iter, MESSAGE_KEY_BT_INVERT);
     if (t) { s_bt_invert = (tuple_int(t) != 0); persist_write_bool(PERSIST_BT, s_bt_invert); }
 
@@ -594,6 +627,10 @@ static void load_config(void) {
     if (persist_exists(PERSIST_TR))     s_top_right    = persist_read_int(PERSIST_TR);
     if (persist_exists(PERSIST_BL))     s_bottom_left  = persist_read_int(PERSIST_BL);
     if (persist_exists(PERSIST_BR))     s_bottom_right = persist_read_int(PERSIST_BR);
+    if (persist_exists(PERSIST_OTL))    s_outer_top_left     = persist_read_int(PERSIST_OTL);
+    if (persist_exists(PERSIST_OTR))    s_outer_top_right    = persist_read_int(PERSIST_OTR);
+    if (persist_exists(PERSIST_OBL))    s_outer_bottom_left  = persist_read_int(PERSIST_OBL);
+    if (persist_exists(PERSIST_OBR))    s_outer_bottom_right = persist_read_int(PERSIST_OBR);
     if (persist_exists(PERSIST_BT))     s_bt_invert    = persist_read_bool(PERSIST_BT);
     if (persist_exists(PERSIST_WEIGHT)) s_weight       = persist_read_int(PERSIST_WEIGHT);
     if (persist_exists(PERSIST_TEMP))       { s_weather_temp = persist_read_int(PERSIST_TEMP); s_have_temp = true; }
