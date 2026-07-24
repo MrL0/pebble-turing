@@ -24,7 +24,7 @@
 #define DIGIT_CENTER_OFF 40
 // Faux-bold: horizontal offset (px) of the duplicated digit copy.
 #define BOLD_OFFSET      2
-#define TIME_BAR_HALF    34
+#define TIME_BAR_HALF    30
 #define TIME_BAR_H       (TIME_BAR_HALF * 2)
 
 // Field content types (must match the "value" strings in src/pkjs/config.js).
