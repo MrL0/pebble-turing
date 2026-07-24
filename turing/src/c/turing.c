@@ -73,7 +73,7 @@ PropertyAnimation *animations_b[4] = {0};
 GRect to_rect_b[4];
 int center;
 
-char digits[4][32], digitsBkup[4][32];
+char digits[4][40], digitsBkup[4][40];
 int offsets[4][10];
 int order[4][10];
 
@@ -164,15 +164,17 @@ void weather_layer_update_proc(Layer *layer, GContext *ctx) {
 }
 
 // Write char c at line position p (even index) in a column, keeping the
-// wrap-around mirror (top/bottom 4 rows) in sync.
+// wrap-around mirror (top/bottom 4 pad rows) in sync. The ribbon is periodic
+// mod 10 rows (20 chars): pad rows 0-3 duplicate core rows 10-13, and pad rows
+// 14-17 duplicate core rows 4-7.
 static void put_char(int col, int p, char c)
 {
-    if (p < 0 || p > 27) return;
+    if (p < 0 || p > 35) return;
     digits[col][p] = c;
     if (p < 8) {
-        if (p + 20 <= 27) digits[col][p + 20] = c;
-    } else if (p >= 20) {
-        if (p - 20 >= 0) digits[col][p - 20] = c;
+        digits[col][p + 20] = c;
+    } else if (p >= 28) {
+        digits[col][p - 20] = c;
     }
 }
 
@@ -182,7 +184,7 @@ static void put_char(int col, int p, char c)
 void change_digit(int col, int ref, int num, int off)
 {
     if (num < 0) return;
-    int p = (order[col][ref] * 2) + 4 + off;
+    int p = (order[col][ref] * 2) + 8 + off;
     put_char(col, p, '0' + num);
 }
 
@@ -336,7 +338,7 @@ void display_time(struct tm* tick_time) {
     }
 
     //restore digits:
-    memcpy(digits, digitsBkup, (4*32));
+    memcpy(digits, digitsBkup, (4*40));
 
     int top[4], btm[4];
     compute_row(s_top_left,    s_top_right,    tick_time, top);
@@ -360,28 +362,27 @@ void handle_minute_tick(struct tm* tick_time, TimeUnits units_changed) {
  **/
 void fill_digits(int i) {
     for (int n=0; n<10; ++n) {
-        int p = (order[i][n] * 2) + 4;
+        int p = (order[i][n] * 2) + 8;   // core digits occupy rows 4..13
         digits[i][p] = '0' + n;
         digits[i][p+1] = '\n';
 
-        //make digits in 1st 4 rows same as those in last 4 rows
-        if (p < 8) {
-            p += 20;
-            digits[i][p] = '0' + n;
-            digits[i][p+1] = '\n';
+        // Duplicate into the 4-row pads so a drag always reveals real digits:
+        // core rows 4..7 -> pad rows 14..17; core rows 10..13 -> pad rows 0..3.
+        if (p < 16) {
+            digits[i][p+20] = '0' + n;
+            digits[i][p+20+1] = '\n';
         } else if(p >= 20) {
-            p -= 20;
-            digits[i][p] = '0' + n;
-            digits[i][p+1] = '\n';
+            digits[i][p-20] = '0' + n;
+            digits[i][p-20+1] = '\n';
         }
     }
 
-    digits[i][28] = '\0';
+    digits[i][36] = '\0';
 }
 
 void fill_offsets(int i) {
     for(int n=0; n<10; ++n) {
-        offsets[i][n] = order[i][n] + 2;
+        offsets[i][n] = order[i][n] + 4;
     }
 }
 
@@ -631,11 +632,11 @@ void handle_init(void)
         fill_offsets(i);
         fill_digits(i);
         //backup digits:
-        memcpy(digitsBkup, digits, (4*32));
+        memcpy(digitsBkup, digits, (4*40));
 
-        // Height must comfortably hold all 14 stacked LECO-60 lines (~64px
+        // Height must comfortably hold all 18 stacked LECO-60 lines (~64px
         // each) or the text engine truncates the column with an ellipsis.
-        GRect col = GRect(i*frame.size.w/4, 0, frame.size.w/4, 1000);
+        GRect col = GRect(i*frame.size.w/4, 0, frame.size.w/4, 1280);
 
         // Faux-bold shadow: same column shifted right, drawn below the
         // main copy. Added first so the crisp main glyphs sit on top.
