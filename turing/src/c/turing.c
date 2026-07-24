@@ -73,6 +73,13 @@
 Window *my_window;
 Layer *time_box_layer;
 Layer *weather_layer;
+
+// Drag state (touch): true while a finger drag owns the ribbon positions, so
+// display_time()'s roll animations are deferred until release. Declared here
+// because handle_minute_tick() (above the drag code) reads them.
+static bool s_dragging = false;
+static bool s_update_pending = false;  // a display_time() was deferred during a drag
+static bool s_suppress_roll = false;   // set_digit updates targets but skips its roll animation
 TextLayer *text_layer[4];
 PropertyAnimation *animations[4] = {0};
 GRect to_rect[4];
@@ -233,6 +240,10 @@ void set_digit(int col, int num) {
         animations_b[col] = NULL;
     }
 
+    // On drag release the caller only wants the settled targets refreshed; the
+    // unified spring-back animates the ribbons, so skip the 1000ms roll here.
+    if (s_suppress_roll) return;
+
     animations[col] = property_animation_create_layer_frame(layer, NULL, &to_rect[col]);
     animation_set_duration((Animation*) animations[col], 1000);
     animation_schedule((Animation*) animations[col]);
@@ -383,6 +394,9 @@ void display_time(struct tm* tick_time) {
 }
 
 void handle_minute_tick(struct tm* tick_time, TimeUnits units_changed) {
+    // Defer while dragging: set_digit()'s roll animation would fight the drag's
+    // manual frame positioning. drag_end() applies the pending update on release.
+    if (s_dragging) { s_update_pending = true; return; }
     display_time(tick_time);
 }
 
@@ -477,7 +491,6 @@ static void bt_handler(bool connected) {
 #define DRAG_REVEAL_MAX  DIGIT_ROW_H   // furthest the ribbons travel (px)
 #define DRAG_SPRINGBACK_MS 250
 
-static bool    s_dragging     = false;
 static int16_t s_drag_start_y = 0;
 static int16_t s_drag_base_y[4] = {0};   // frame origin.y per column at touchdown
 static int16_t s_band_base_y  = 0;       // time bar frame origin.y at touchdown
@@ -519,6 +532,22 @@ static void drag_begin(int16_t y) {
 static void drag_end(void) {
     if (!s_dragging) return;
     s_dragging = false;
+
+    if (s_update_pending) {
+        // A minute tick (or config/weather update) arrived during the drag.
+        // Refresh the digit content and settled targets for the current time,
+        // but suppress the roll so the spring-back below returns the ribbons and
+        // the bar together in one motion (rather than a slow roll racing a fast
+        // bar spring, which made the bar look like the only thing being held).
+        s_update_pending = false;
+        s_suppress_roll = true;
+        time_t now = time(NULL);
+        display_time(localtime(&now));
+        s_suppress_roll = false;
+    }
+
+    // Spring every ribbon (main + bold) and the bar back to their settled
+    // positions together, at the same pace.
     for (int i = 0; i < 4; ++i) {
         Layer *l  = text_layer_get_layer(text_layer[i]);
         Layer *lb = text_layer_get_layer(text_layer_b[i]);
@@ -627,8 +656,12 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
 
     apply_weight();
     apply_colors();
-    time_t now = time(NULL);
-    display_time(localtime(&now));
+    if (s_dragging) {
+        s_update_pending = true;   // defer the reflow; drag_end() will apply it
+    } else {
+        time_t now = time(NULL);
+        display_time(localtime(&now));
+    }
 }
 
 static void load_config(void) {
