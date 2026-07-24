@@ -21,10 +21,24 @@ module.exports = function() {
     sync('OUTER_BOTTOM_LEFT', 'OUTER_BOTTOM_RIGHT');
   }
 
+  // Set every configurable field back to its declared default. Pressing Save
+  // afterwards sends those defaults to the watch through the normal path.
+  function resetToDefaults() {
+    clayConfig.getAllItems().forEach(function(item) {
+      var cfg = item.config || {};
+      if (item.messageKey && typeof cfg.defaultValue !== 'undefined' &&
+          typeof item.set === 'function') {
+        item.set(cfg.defaultValue);
+      }
+    });
+    syncAll();
+  }
+
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function() {
     ['OUTER_TOP_LEFT', 'TOP_LEFT', 'BOTTOM_LEFT', 'OUTER_BOTTOM_LEFT'].forEach(function(key) {
       clayConfig.getItemByMessageKey(key).on('change', syncAll);
     });
+    clayConfig.getItemById('resetButton').on('click', resetToDefaults);
     syncAll();
   });
 };

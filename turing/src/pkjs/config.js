@@ -98,5 +98,13 @@ module.exports = [
       }
     ]
   },
+  {
+    "type": "section",
+    "items": [
+      { "type": "heading", "defaultValue": "Reset" },
+      { "type": "text", "defaultValue": "Restore every setting to its default. Press Save afterwards to apply the reset to your watch." },
+      { "type": "button", "id": "resetButton", "defaultValue": "Reset all settings to defaults", "primary": false }
+    ]
+  },
   { "type": "submit", "defaultValue": "Save" }
 ];
