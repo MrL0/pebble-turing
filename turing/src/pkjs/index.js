@@ -9,9 +9,12 @@ var PRECIP_HOURS = 12;
 // Weather field values (must match src/c/turing.c / config.js).
 var WEATHER_FIELDS = [7, 8, 9];   // temperature, rain risk %, rain mm
 
-// True if any of the four row fields is currently set to a weather value.
+// True if any of the row fields is currently set to a weather value. Reads the
+// settings Clay persists to localStorage (clay.getSettings() is a parser for the
+// webviewclosed response, not a getter, and throws when called with no args).
 function weatherNeeded() {
-  var s = clay.getSettings();
+  var s = {};
+  try { s = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) { s = {}; }
   var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT',
               'OUTER_TOP_LEFT', 'OUTER_TOP_RIGHT',
               'OUTER_BOTTOM_LEFT', 'OUTER_BOTTOM_RIGHT'];
