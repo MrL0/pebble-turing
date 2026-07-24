@@ -43,6 +43,12 @@
 #define FIELD_PRECIP_PCT 8   // rain risk over next 12h (%), from PebbleKit JS
 #define FIELD_PRECIP_MM  9   // rain amount over next 12h (mm), from PebbleKit JS
 
+// Sentinel value PebbleKit JS sends for a weather field when the fetch fails;
+// such a field renders as "EE" (the LECO font has letters, not just digits).
+#define WEATHER_ERR   999
+// change_digit marker: draw the letter 'E' instead of a 0-9 digit.
+#define GLYPH_E       14
+
 // Digit weight options (must match "value" strings in src/pkjs/config.js).
 #define WEIGHT_NORMAL 0
 #define WEIGHT_FAUX   1
@@ -198,7 +204,7 @@ void change_digit(int col, int ref, int num, int off)
 {
     if (num < 0) return;
     int p = (order[col][ref] * 2) + 8 + off;
-    put_char(col, p, '0' + num);
+    put_char(col, p, (num == GLYPH_E) ? 'E' : ('0' + num));
 }
 
 /**
@@ -292,16 +298,19 @@ static void compute_half(int type, struct tm *t, int *two) {
             break;
         case FIELD_TEMP:
             if (!s_have_temp) { two[0] = -1; two[1] = -1; return; }
+            if (s_weather_temp == WEATHER_ERR) { two[0] = GLYPH_E; two[1] = GLYPH_E; return; }
             v = s_weather_temp < 0 ? -s_weather_temp : s_weather_temp;
             if (v > 99) v = 99;                   // no sign glyph; sub-zero is shown blue
             break;
         case FIELD_PRECIP_PCT:
             if (s_precip_pct < 0) { two[0] = -1; two[1] = -1; return; }
+            if (s_precip_pct == WEATHER_ERR) { two[0] = GLYPH_E; two[1] = GLYPH_E; return; }
             v = s_precip_pct;
             if (v > 99) v = 99;
             break;
         case FIELD_PRECIP_MM:
             if (s_precip_mm < 0) { two[0] = -1; two[1] = -1; return; }
+            if (s_precip_mm == WEATHER_ERR) { two[0] = GLYPH_E; two[1] = GLYPH_E; return; }
             v = s_precip_mm;
             if (v > 99) v = 99;
             break;

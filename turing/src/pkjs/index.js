@@ -32,6 +32,15 @@ function sendWeather(tempC, riskPct, rainMm) {
   });
 }
 
+// Sentinel sent for every weather field when a fetch can't complete (no
+// location, network/timeout error, or an unparseable response). The watch
+// renders it as "EE" rather than the scrambled fallback digits. Must match
+// WEATHER_ERR in src/c/turing.c.
+var WEATHER_FAIL = 999;
+function sendWeatherFailed() {
+  sendWeather(WEATHER_FAIL, WEATHER_FAIL, WEATHER_FAIL);
+}
+
 // Index of the current hour within the hourly series.
 function hourIndex(data) {
   var times = data.hourly.time;
@@ -82,17 +91,20 @@ function fetchWeather(lat, lon) {
       sendWeather(temp, rainRisk(data, idx), rainMm(data, idx));
     } catch (e) {
       console.log('weather parse error: ' + e);
+      sendWeatherFailed();
     }
   };
-  xhr.onerror = function() { console.log('weather request failed'); };
+  xhr.onerror = function() { console.log('weather request failed'); sendWeatherFailed(); };
+  xhr.ontimeout = function() { console.log('weather request timed out'); sendWeatherFailed(); };
   xhr.send();
 }
 
 function updateWeather() {
-  if (!weatherNeeded() || !navigator.geolocation) return;
+  if (!weatherNeeded()) return;
+  if (!navigator.geolocation) { sendWeatherFailed(); return; }
   navigator.geolocation.getCurrentPosition(
     function(pos) { fetchWeather(pos.coords.latitude, pos.coords.longitude); },
-    function(err) { console.log('geolocation error: ' + err.message); },
+    function(err) { console.log('geolocation error: ' + err.message); sendWeatherFailed(); },
     { timeout: 15000, maximumAge: 600000 }
   );
 }
