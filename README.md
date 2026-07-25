@@ -1,0 +1,83 @@
+# Turing
+
+A **Pebble Time 2** (platform `emery`, 200×228) watchface: four columns of
+scrambled sliding digits with the current 24-hour time highlighted in a red
+bar, pared back toward a focused "Slides of Time" look and built on the
+Enigma+ sliding-digit engine.
+
+The watchface lives in [`turing/`](turing/).
+
+## Features
+
+- Four columns of sliding digits; the current time rolls into a red highlight bar.
+- **Configurable rows** around the time — line 2, line 3, line 5 and line 6 —
+  each split into a left and right two-digit field. Each field can show:
+  day, month, ISO week number, battery %, temperature (°C), rain risk % (12 h),
+  rain amount mm (12 h), or random digits. A left field can instead be a **wide**
+  four-digit value (year or step count) that fills the whole row.
+- **Weather** from your phone's location via PebbleKit JS ([Open-Meteo](https://open-meteo.com/)).
+  A weather field shows `EE` if the fetch can't complete.
+- Sub-zero temperatures are shown in blue (the number font has no minus glyph).
+- Digit weight (normal / faux-bold / bold), and optional colour inversion when
+  the phone connection is lost.
+- Settings via [Clay](https://github.com/pebble/clay), including a
+  "reset to defaults" button.
+- **Optional touch** (drag to reveal the outer rows) in watchapp builds — see below.
+
+## Building
+
+This repo ships a Nix flake that provides the whole Pebble toolchain (the
+`pebble` tool, emulator and ARM compiler) via
+[pebble.nix](https://github.com/pebble-dev/pebble.nix).
+
+With Nix (flakes enabled) and [direnv](https://direnv.net/):
+
+```sh
+direnv allow            # or: nix develop
+cd turing
+pebble build
+pebble install --emulator emery       # or --phone <ip> / --cloudpebble for a watch
+```
+
+Without Nix, use a working modern Pebble SDK (Rebble / Core Devices) with the
+`emery` platform and run the same `pebble` commands in `turing/`.
+
+## Watchface vs. watchapp (touch)
+
+By default the project builds as a **watchface**, and no touch code is compiled
+in. On current Pebble Time 2 firmware, raw touch is delivered to *watchapps*
+only (not watchfaces), so touch would do nothing in a watchface anyway — and
+keeping it out avoids ever enabling the touch sensor there.
+
+To build the experimental **interactive watchapp** with drag-to-reveal touch,
+set `"watchapp": { "watchface": false }` in `turing/package.json` and rebuild.
+The `wscript` then defines `ENABLE_TOUCH` and the touch code in `turing.c`
+(all guarded by `#ifdef ENABLE_TOUCH`) is included. Launch it from the app menu
+and drag vertically to peek at the rows above/below the time.
+
+## Credits & attribution
+
+- The **sliding-digit rendering engine** at the heart of this watchface is
+  adapted from **[Enigma+](https://github.com/sdneon/Enigma-plus)** by
+  [@sdneon](https://github.com/sdneon), which is itself derived from
+  [@chadheim](https://github.com/chadheim)'s
+  [pebble-watchface-slider](https://github.com/chadheim/pebble-watchface-slider).
+  Neither upstream carries an explicit license; this project reuses and builds
+  on that work with attribution and gratitude. If you are an upstream author
+  and have any concerns, please open an issue.
+- The overall look is inspired by the closed-source **Slides of Time** watchface.
+  No code or assets from it are used or included here — it is a visual reference
+  only.
+- Digits and letters are rendered with Pebble's built-in **LECO** system font
+  (`FONT_KEY_LECO_60_NUMBERS_AM_PM`) via the SDK; no font files are redistributed.
+- Weather data from **[Open-Meteo](https://open-meteo.com/)**
+  (data licensed CC BY 4.0; free for non-commercial use).
+- Settings UI built with **[Clay](https://github.com/pebble/clay)** (MIT).
+- Toolchain via **[pebble.nix](https://github.com/pebble-dev/pebble.nix)**.
+
+## License
+
+This project's own code is released under the [MIT License](LICENSE)
+(© 2026 Lars Hagström). Portions derived from Enigma+ / pebble-watchface-slider
+remain the work of their respective authors (see Credits above); those upstreams
+are unlicensed, and this project redistributes and adapts them with attribution.
