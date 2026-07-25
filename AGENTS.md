@@ -92,7 +92,9 @@ animated so the selected digit sits in the time bar.
 - `change_digit(col, ref, num, off)` overwrites the digit `off` char-positions
   (2 per row) from the centred digit. `num == GLYPH_E` (14) writes the letter
   `'E'`; `num < 0` leaves the scrambled digit. `put_char` keeps the wrap pads in
-  sync. `set_digit` positions/animates the column (1000ms roll).
+  sync. `set_digit` positions/animates the column (1000ms roll), unless
+  `rolls_disabled()` (animation off, or low-power mode below `LOW_POWER_BATT_PCT`
+  battery) — then it snaps straight to the target with no animation.
 - **Rows around the time** (`change_digits` places all four via `off`):
   line 2 outer-top `off=-4`, line 3 top `-2`, line 4 TIME, line 5 bottom `+2`,
   line 6 outer-bottom `+4`. The red bar (`time_box_layer`) is drawn at centre.
@@ -118,9 +120,9 @@ Four half-row fields per row, left+right; values (must match `config.js` and the
 Settings via [Clay](https://github.com/pebble/clay). Message keys (in
 `package.json` and read in `inbox_received`): `OUTER_TOP_{LEFT,RIGHT}`,
 `TOP_{LEFT,RIGHT}`, `BOTTOM_{LEFT,RIGHT}`, `OUTER_BOTTOM_{LEFT,RIGHT}`,
-`FONT_WEIGHT`, `BT_INVERT`, `TEMP_NEG_BLUE`, and the JS→watch
-`WEATHER_{TEMP,PRECIP_PCT,PRECIP_MM}`. Each user setting persists under a
-`PERSIST_*` key (1-14). `config.js` builds per-row sections via a `rowSection`
+`FONT_WEIGHT`, `BT_INVERT`, `TEMP_NEG_BLUE`, `DISABLE_ANIM`, `LOW_POWER_ANIM`,
+and the JS→watch `WEATHER_{TEMP,PRECIP_PCT,PRECIP_MM}`. Each user setting
+persists under a `PERSIST_*` key (1-16). `config.js` builds per-row sections via a `rowSection`
 helper; `custom-clay.js` disables a row's right select when its left is wide and
 wires the "reset to defaults" button (resets all fields in the form, then Save
 sends defaults to the watch — no watch-side reset code needed).

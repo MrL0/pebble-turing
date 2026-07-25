@@ -20,6 +20,8 @@ Enigma+ sliding-digit engine.
 - Sub-zero temperatures are shown in blue (the number font has no minus glyph).
 - Digit weight (normal / faux-bold / bold), and optional colour inversion when
   the phone connection is lost.
+- **Low-power options** — turn off the per-minute sliding animation (digits then
+  snap into place), either always or only below 15% battery, to extend battery life.
 - Settings via [Clay](https://github.com/pebble/clay), including a
   "reset to defaults" button.
 - **Optional touch** (drag to reveal the outer rows) in watchapp builds — see below.
