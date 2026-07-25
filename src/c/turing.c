@@ -3,9 +3,10 @@
  *
  * Sliding-digit engine adapted from Enigma+ by @neon
  *   (https://github.com/sdneon/Enigma-plus), derived from @chadheim's slider.
- * Targeted at the Pebble Time 2 (emery, 200x228) on the modern Pebble SDK,
- * pared back toward a focused "Slides of Time" look: four columns of scrambled
- * digits with the current 24h time highlighted in a red bar.
+ * Built on the modern Pebble SDK, pared back toward a focused "Slides of Time"
+ * look: four columns of scrambled digits with the current 24h time highlighted
+ * in a red bar. Targets the Pebble Time 2 (emery, 200x228) ONLY for now — the
+ * layout is tuned to that display and is not built for other platforms.
  *
  * The two rows flanking the time split into left/right 2-digit fields, each
  * configurable (Clay) to show the day, month, ISO week number, battery %,

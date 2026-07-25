@@ -5,6 +5,11 @@ scrambled sliding digits with the current 24-hour time highlighted in a red
 bar, pared back toward a focused "Slides of Time" look and built on the
 Enigma+ sliding-digit engine.
 
+> **Compatibility:** Turing currently targets the **Pebble Time 2 (`emery`)
+> only.** Its layout is hand-tuned for the 200×228 display, so it is not built
+> for — and will not look right on — other Pebble models. Support for more
+> platforms may come later.
+
 ## Features
 
 - Four columns of sliding digits; the current time rolls into a red highlight bar.
