@@ -54,6 +54,10 @@
 #define WEIGHT_FAUX   1
 #define WEIGHT_BOLD   2
 
+// Below this battery %, low-power mode (s_lp_anim) skips the digit-roll
+// animation so the CPU isn't woken ~1s each minute just to animate.
+#define LOW_POWER_BATT_PCT 15
+
 // Persistent storage keys for config.
 #define PERSIST_TL     1
 #define PERSIST_TR     2
@@ -69,6 +73,8 @@
 #define PERSIST_OTR    12   // outer top right
 #define PERSIST_OBL    13   // outer bottom left
 #define PERSIST_OBR    14   // outer bottom right
+#define PERSIST_DISABLE_ANIM 15   // disable digit-roll animation entirely
+#define PERSIST_LP_ANIM      16   // disable digit-roll animation at low battery
 
 Window *my_window;
 Layer *time_box_layer;
@@ -108,6 +114,11 @@ static int  s_outer_bottom_right = FIELD_RANDOM;  // ignored while left is wide
 static bool s_bt_invert    = true;
 static bool s_connected    = true;
 static int  s_weight       = WEIGHT_FAUX;
+// Power: skip the per-minute digit-roll animation to avoid waking the CPU for
+// ~1s each minute. s_disable_anim removes it always; s_lp_anim removes it only
+// while the battery is at/below LOW_POWER_BATT_PCT.
+static bool s_disable_anim = false;
+static bool s_lp_anim      = true;
 
 // Latest weather from PebbleKit JS (-1 = not yet received -> shows random).
 static bool s_have_temp      = false;
@@ -128,6 +139,18 @@ static bool field_is_wide(int type);
 // Current background colour (inverted while the phone connection is lost).
 static GColor current_bg(void) {
     return (s_bt_invert && !s_connected) ? GColorWhite : GColorBlack;
+}
+
+// True when the digit-roll animation should be skipped: the user disabled it
+// outright, or low-power mode is on and the battery is at/below the threshold.
+// Evaluated per set_digit; a plain battery peek, no subscription.
+static bool rolls_disabled(void) {
+    if (s_disable_anim) return true;
+    if (s_lp_anim &&
+        battery_state_service_peek().charge_percent <= LOW_POWER_BATT_PCT) {
+        return true;
+    }
+    return false;
 }
 
 //
@@ -253,6 +276,15 @@ void set_digit(int col, int num) {
     // On drag release the caller only wants the settled targets refreshed; the
     // unified spring-back animates the ribbons, so skip the 1000ms roll here.
     if (s_suppress_roll) return;
+
+    // Low-power / animation-off: jump straight to the settled position instead
+    // of scheduling the 1s roll, so a minute tick is a single redraw rather than
+    // ~1s of CPU wake. layer_set_frame marks the layers dirty for us.
+    if (rolls_disabled()) {
+        layer_set_frame(layer, to_rect[col]);
+        layer_set_frame(layer_b, to_rect_b[col]);
+        return;
+    }
 
     // Nothing to roll if the column already sits on this digit (the common case
     // on a minute tick where only one or two columns change). Still mark the
@@ -419,7 +451,12 @@ void display_time(struct tm* tick_time) {
     change_digits(2, m/10, otop[2], top[2], btm[2], obtm[2]);
     change_digits(3, m%10, otop[3], top[3], btm[3], obtm[3]);
 
-    if (weather_layer) layer_mark_dirty(weather_layer);
+    // The overlay only paints for a shown sub-zero temperature; skip its dirty
+    // in the common case. (The digit columns dirtied above already force a
+    // full-tree redraw, so the overlay's update proc still runs when needed.)
+    if (weather_layer && s_temp_neg_blue && s_have_temp && s_weather_temp < 0) {
+        layer_mark_dirty(weather_layer);
+    }
 }
 
 void handle_minute_tick(struct tm* tick_time, TimeUnits units_changed) {
@@ -705,6 +742,12 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     t = dict_find(iter, MESSAGE_KEY_TEMP_NEG_BLUE);
     if (t) { s_temp_neg_blue = (tuple_int(t) != 0); persist_write_bool(PERSIST_TNBLUE, s_temp_neg_blue); }
 
+    t = dict_find(iter, MESSAGE_KEY_DISABLE_ANIM);
+    if (t) { s_disable_anim = (tuple_int(t) != 0); persist_write_bool(PERSIST_DISABLE_ANIM, s_disable_anim); }
+
+    t = dict_find(iter, MESSAGE_KEY_LOW_POWER_ANIM);
+    if (t) { s_lp_anim = (tuple_int(t) != 0); persist_write_bool(PERSIST_LP_ANIM, s_lp_anim); }
+
     apply_weight();
     apply_colors();
     if (s_dragging) {
@@ -739,6 +782,8 @@ static void load_config(void) {
     if (persist_exists(PERSIST_PRECIP_PCT)) s_precip_pct    = persist_read_int(PERSIST_PRECIP_PCT);
     if (persist_exists(PERSIST_PRECIP_MM))  s_precip_mm     = persist_read_int(PERSIST_PRECIP_MM);
     if (persist_exists(PERSIST_TNBLUE))     s_temp_neg_blue = persist_read_bool(PERSIST_TNBLUE);
+    if (persist_exists(PERSIST_DISABLE_ANIM)) s_disable_anim = persist_read_bool(PERSIST_DISABLE_ANIM);
+    if (persist_exists(PERSIST_LP_ANIM))      s_lp_anim      = persist_read_bool(PERSIST_LP_ANIM);
 }
 
 //

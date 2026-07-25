@@ -106,6 +106,25 @@ config.push(
   {
     "type": "section",
     "items": [
+      { "type": "heading", "defaultValue": "Power" },
+      { "type": "text", "defaultValue": "The sliding-digit animation wakes the watch for about a second every minute. Turning it off (always, or just at low battery) noticeably extends battery life; digits then snap into place instead of rolling." },
+      {
+        "type": "toggle",
+        "messageKey": "DISABLE_ANIM",
+        "label": "Disable digit animation",
+        "defaultValue": false
+      },
+      {
+        "type": "toggle",
+        "messageKey": "LOW_POWER_ANIM",
+        "label": "Disable animation below 15% battery",
+        "defaultValue": true
+      }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
       { "type": "heading", "defaultValue": "Bluetooth" },
       {
         "type": "toggle",

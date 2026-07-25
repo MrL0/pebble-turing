@@ -39,7 +39,9 @@
       "WEATHER_TEMP",
       "WEATHER_PRECIP_PCT",
       "WEATHER_PRECIP_MM",
-      "TEMP_NEG_BLUE"
+      "TEMP_NEG_BLUE",
+      "DISABLE_ANIM",
+      "LOW_POWER_ANIM"
     ],
     "resources": {
       "media": []
