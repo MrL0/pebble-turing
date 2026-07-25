@@ -119,8 +119,11 @@ static bool s_temp_neg_blue  = true; // colour sub-zero temperatures blue
 //forward declaration
 void display_time(struct tm* tick_time);
 void fill_digits(int i);
+void fill_offsets(int i);
+void fill_order(int i);
 static void apply_colors(void);
 static void apply_weight(void);
+static bool field_is_wide(int type);
 
 // Current background colour (inverted while the phone connection is lost).
 static GColor current_bg(void) {
@@ -145,9 +148,9 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
 static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, int row_off,
                            const char *txt, GFont font) {
     int colw = bounds.size.w / 4;
-    int center = bounds.size.h / 2;
+    int cy = bounds.size.h / 2;
     int x = left ? 0 : 2 * colw;
-    int y = center - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H;
+    int y = cy - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H;
     GRect r = GRect(x, y, 2 * colw, DIGIT_ROW_H);
 
     graphics_context_set_fill_color(ctx, current_bg());
@@ -159,6 +162,16 @@ static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, int row_off,
         r.origin.x += BOLD_OFFSET;
         graphics_draw_text(ctx, txt, font, r, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
     }
+}
+
+// Recolour a row's temperature half(s) blue. A wide left field fills the whole
+// row (its right half is disabled and never shows temperature), matching the
+// override compute_row() applies when it lays the row's digits down.
+static void draw_temp_row(GContext *ctx, GRect bounds, int left, int right,
+                          int row_off, const char *txt, GFont font) {
+    if (field_is_wide(left)) return;
+    if (left  == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  row_off, txt, font);
+    if (right == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, row_off, txt, font);
 }
 
 //
@@ -179,14 +192,10 @@ void weather_layer_update_proc(Layer *layer, GContext *ctx) {
     GFont font = fonts_get_system_font(key);
     GRect bounds = layer_get_bounds(layer);
 
-    if (s_outer_top_left     == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  -2, txt, font);
-    if (s_outer_top_right    == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, -2, txt, font);
-    if (s_top_left           == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  -1, txt, font);
-    if (s_top_right          == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, -1, txt, font);
-    if (s_bottom_left        == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,   1, txt, font);
-    if (s_bottom_right       == FIELD_TEMP) draw_blue_temp(ctx, bounds, false,  1, txt, font);
-    if (s_outer_bottom_left  == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,   2, txt, font);
-    if (s_outer_bottom_right == FIELD_TEMP) draw_blue_temp(ctx, bounds, false,  2, txt, font);
+    draw_temp_row(ctx, bounds, s_outer_top_left,     s_outer_top_right,     -2, txt, font);
+    draw_temp_row(ctx, bounds, s_top_left,           s_top_right,           -1, txt, font);
+    draw_temp_row(ctx, bounds, s_bottom_left,        s_bottom_right,         1, txt, font);
+    draw_temp_row(ctx, bounds, s_outer_bottom_left,  s_outer_bottom_right,   2, txt, font);
 }
 
 // Write char c at line position p (even index) in a column, keeping the
@@ -222,7 +231,8 @@ void set_digit(int col, int num) {
     Layer *layer = text_layer_get_layer(text_layer[col]);
     Layer *layer_b = text_layer_get_layer(text_layer_b[col]);
 
-    to_rect[col] = layer_get_frame(layer);
+    GRect cur = layer_get_frame(layer);
+    to_rect[col] = cur;
     to_rect[col].origin.y = (offsets[col][num] * -DIGIT_ROW_H) + center - DIGIT_CENTER_OFF;
 
     // Bold shadow tracks the main column, offset in x.
@@ -243,6 +253,16 @@ void set_digit(int col, int num) {
     // On drag release the caller only wants the settled targets refreshed; the
     // unified spring-back animates the ribbons, so skip the 1000ms roll here.
     if (s_suppress_roll) return;
+
+    // Nothing to roll if the column already sits on this digit (the common case
+    // on a minute tick where only one or two columns change). Still mark the
+    // layers dirty so a changed peripheral row in this column (battery, weather)
+    // repaints from the mutated ribbon buffer, as the roll's redraw used to.
+    if (cur.origin.y == to_rect[col].origin.y) {
+        layer_mark_dirty(layer);
+        layer_mark_dirty(layer_b);
+        return;
+    }
 
     animations[col] = property_animation_create_layer_frame(layer, NULL, &to_rect[col]);
     animation_set_duration((Animation*) animations[col], 1000);
@@ -273,20 +293,26 @@ void change_digits(int col, int numTime, int numOTop, int numTop, int numBtm, in
     set_digit(col, numTime);
 }
 
+// Number of ISO 8601 weeks in a year (52 or 53). A year has 53 weeks iff its
+// Dec 31 is a Thursday, or the previous year's Dec 31 is a Wednesday; p(y) =
+// (y + y/4 - y/100 + y/400) mod 7 is the weekday of Dec 31 (Thu == 4).
+static int weeks_in_year(int y) {
+    int p  = (y + y/4 - y/100 + y/400) % 7;
+    int p1 = ((y - 1) + (y - 1)/4 - (y - 1)/100 + (y - 1)/400) % 7;
+    return (p == 4 || p1 == 3) ? 53 : 52;
+}
+
 // ISO 8601 week number (1..53).
 static int iso_week(struct tm *t) {
-    int dayOfYear = t->tm_yday + 1;           // tm_yday is 0-based
-    int wday = (t->tm_wday == 0) ? 7 : t->tm_wday; // Mon=1..Sun=7
+    int year = t->tm_year + 1900;
+    int dayOfYear = t->tm_yday + 1;                 // tm_yday is 0-based
+    int wday = (t->tm_wday == 0) ? 7 : t->tm_wday;  // Mon=1..Sun=7
     int week = (dayOfYear - wday + 10) / 7;
     if (week < 1) {
-        week = 52;          // belongs to last week of the previous year
-    } else if (week > 52) {
-        // Week 53 only exists if Jan 1 (or Dec 31) is a Thursday; approximate
-        // by checking whether this week's Thursday is still in the same year.
-        int dec31 = (t->tm_year % 4 == 0 && (t->tm_year % 100 != 0 || (t->tm_year + 1900) % 400 == 0)) ? 366 : 365;
-        if ((dayOfYear - wday) >= (dec31 - 3)) {
-            week = 1;
-        }
+        return weeks_in_year(year - 1);   // last week (52 or 53) of the previous year
+    }
+    if (week > weeks_in_year(year)) {
+        return 1;                         // early days of next year's week 1
     }
     return week;
 }
@@ -369,15 +395,18 @@ void display_time(struct tm* tick_time) {
 
     if (m == 0)
     {
-        //reset digits hourly (re-scramble each column)
+        //re-scramble each column hourly (new random digit order + backup)
         for (int i = 0; i < 4; ++i)
         {
+            fill_order(i);
+            fill_offsets(i);
             fill_digits(i);
         }
+        memcpy(digitsBkup, digits, sizeof(digits));
     }
 
     //restore digits:
-    memcpy(digits, digitsBkup, (4*40));
+    memcpy(digits, digitsBkup, sizeof(digits));
 
     int otop[4], top[4], btm[4], obtm[4];
     compute_row(s_outer_top_left,    s_outer_top_right,    tick_time, otop);
@@ -401,8 +430,9 @@ void handle_minute_tick(struct tm* tick_time, TimeUnits units_changed) {
 }
 
 /**
- * digits comprises 4 cols of 14 digits each.
- * In each column, digits in 1st 4 rows are the same as those in last 4 rows.
+ * Write column i's digit ribbon: the 10 shuffled digits 0-9 occupy rows 4-13,
+ * with a 4-row wrap pad at each end (rows 0-3 duplicate rows 10-13, rows 14-17
+ * duplicate rows 4-7) so a roll or drag never exposes a blank.
  **/
 void fill_digits(int i) {
     for (int n=0; n<10; ++n) {
@@ -437,14 +467,12 @@ void fill_order(int i) {
         order[i][n] = n;
     }
 
-    //randomly swap digits' locations
-    for(int n=0; n<10; ++n) {
-        int k = rand() % 10;
-        if(n != k) {
-            int tmp = order[i][k];
-            order[i][k] = order[i][n];
-            order[i][n] = tmp;
-        }
+    //Fisher-Yates shuffle
+    for(int n=9; n>0; --n) {
+        int k = rand() % (n + 1);
+        int tmp = order[i][n];
+        order[i][n] = order[i][k];
+        order[i][k] = tmp;
     }
 }
 
@@ -503,9 +531,13 @@ static int16_t s_drag_base_y[4] = {0};   // frame origin.y per column at touchdo
 static int16_t s_band_base_y  = 0;       // time bar frame origin.y at touchdown
 static GRect   s_band_home;              // time bar's settled frame (set at init)
 static PropertyAnimation *s_band_anim = NULL;
+static int16_t s_weather_base_y = 0;     // blue-temp overlay frame origin.y at touchdown
+static GRect   s_weather_home;           // overlay's settled frame (set at init)
+static PropertyAnimation *s_weather_anim = NULL;
 
-// Offset every ribbon (main + bold shadow) plus the time bar from their
-// captured base positions, so the highlighted digit stays under the bar.
+// Offset every ribbon (main + bold shadow), the time bar, and the blue-temp
+// overlay from their captured base positions, so the highlighted digit (and any
+// sub-zero temperature painted over it) stays aligned under the bar.
 static void drag_apply(int16_t dy) {
     for (int i = 0; i < 4; ++i) {
         Layer *l  = text_layer_get_layer(text_layer[i]);
@@ -519,6 +551,10 @@ static void drag_apply(int16_t dy) {
     GRect bf = layer_get_frame(time_box_layer);
     bf.origin.y = s_band_base_y + dy;
     layer_set_frame(time_box_layer, bf);
+
+    GRect wf = layer_get_frame(weather_layer);
+    wf.origin.y = s_weather_base_y + dy;
+    layer_set_frame(weather_layer, wf);
 }
 
 // Take ownership of the ribbons: freeze any in-flight roll and remember where
@@ -533,6 +569,8 @@ static void drag_begin(int16_t y) {
     }
     if (s_band_anim) animation_unschedule((Animation*) s_band_anim);
     s_band_base_y = layer_get_frame(time_box_layer).origin.y;
+    if (s_weather_anim) animation_unschedule((Animation*) s_weather_anim);
+    s_weather_base_y = layer_get_frame(weather_layer).origin.y;
 }
 
 // Release: animate every ribbon back to its settled (to_rect) position.
@@ -573,6 +611,11 @@ static void drag_end(void) {
     s_band_anim = property_animation_create_layer_frame(time_box_layer, NULL, &s_band_home);
     animation_set_duration((Animation*) s_band_anim, DRAG_SPRINGBACK_MS);
     animation_schedule((Animation*) s_band_anim);
+
+    if (s_weather_anim) { property_animation_destroy(s_weather_anim); s_weather_anim = NULL; }
+    s_weather_anim = property_animation_create_layer_frame(weather_layer, NULL, &s_weather_home);
+    animation_set_duration((Animation*) s_weather_anim, DRAG_SPRINGBACK_MS);
+    animation_schedule((Animation*) s_weather_anim);
 }
 
 static void touch_handler(const TouchEvent *event, void *context) {
@@ -677,10 +720,19 @@ static void load_config(void) {
     if (persist_exists(PERSIST_TR))     s_top_right    = persist_read_int(PERSIST_TR);
     if (persist_exists(PERSIST_BL))     s_bottom_left  = persist_read_int(PERSIST_BL);
     if (persist_exists(PERSIST_BR))     s_bottom_right = persist_read_int(PERSIST_BR);
+#ifdef ENABLE_TOUCH
     if (persist_exists(PERSIST_OTL))    s_outer_top_left     = persist_read_int(PERSIST_OTL);
     if (persist_exists(PERSIST_OTR))    s_outer_top_right    = persist_read_int(PERSIST_OTR);
     if (persist_exists(PERSIST_OBL))    s_outer_bottom_left  = persist_read_int(PERSIST_OBL);
     if (persist_exists(PERSIST_OBR))    s_outer_bottom_right = persist_read_int(PERSIST_OBR);
+#else
+    // Watchface build: the outer rows can't be revealed (no drag) and are hidden
+    // from the config UI, so force them to random. This ignores any value left
+    // persisted by a prior watchapp build rather than showing a field the user
+    // can no longer change (the config is left intact for a future touch build).
+    s_outer_top_left = s_outer_top_right = FIELD_RANDOM;
+    s_outer_bottom_left = s_outer_bottom_right = FIELD_RANDOM;
+#endif
     if (persist_exists(PERSIST_BT))     s_bt_invert    = persist_read_bool(PERSIST_BT);
     if (persist_exists(PERSIST_WEIGHT)) s_weight       = persist_read_int(PERSIST_WEIGHT);
     if (persist_exists(PERSIST_TEMP))       { s_weather_temp = persist_read_int(PERSIST_TEMP); s_have_temp = true; }
@@ -720,8 +772,6 @@ void handle_init(void)
         fill_order(i);
         fill_offsets(i);
         fill_digits(i);
-        //backup digits:
-        memcpy(digitsBkup, digits, (4*40));
 
         // Height must comfortably hold all 18 stacked LECO-60 lines (~64px
         // each) or the text engine truncates the column with an ellipsis.
@@ -751,6 +801,8 @@ void handle_init(void)
         text_layer_set_overflow_mode(text_layer[i], GTextOverflowModeFill);
         layer_add_child(root_layer, text_layer_get_layer(text_layer[i]));
     }
+    //backup the scrambled ribbons (all four columns now filled):
+    memcpy(digitsBkup, digits, sizeof(digits));
 
     apply_weight();
 
@@ -758,6 +810,9 @@ void handle_init(void)
     weather_layer = layer_create(frame);
     layer_set_update_proc(weather_layer, weather_layer_update_proc);
     layer_add_child(root_layer, weather_layer);
+#ifdef ENABLE_TOUCH
+    s_weather_home = frame;   // settled position the overlay springs back to after a drag
+#endif
 
     // Phone (Bluetooth) connection state for colour inversion.
     s_connected = connection_service_peek_pebble_app_connection();
@@ -799,6 +854,10 @@ void handle_deinit(void)
         if (animations_b[i])
             property_animation_destroy(animations_b[i]);
     }
+#ifdef ENABLE_TOUCH
+    if (s_band_anim)    property_animation_destroy(s_band_anim);
+    if (s_weather_anim) property_animation_destroy(s_weather_anim);
+#endif
     layer_destroy(weather_layer);
     layer_destroy(time_box_layer);
     window_destroy(my_window);

@@ -1,3 +1,9 @@
+// touchEnabled is baked in at build time from package.json's watchface flag
+// (see wscript). The outer rows are only reachable by dragging, which only
+// exists in watchapp/touch builds, so they are omitted from the config in
+// watchface builds.
+var flags = require('./build-flags');
+
 // Two-digit fields available on every half.
 var HALF_OPTIONS = [
   { "label": "Random", "value": "0" },
@@ -41,21 +47,32 @@ function rowSection(title, keyPrefix, leftDefault, rightDefault) {
   };
 }
 
-module.exports = [
+var intro = "Each row around the time splits into a left and right half (two " +
+  "digits each). A \"fills row\" choice on the left takes the whole row.";
+if (flags.touchEnabled) {
+  intro += " The outer rows (Outer Top and Outer Bottom) are revealed by dragging.";
+}
+
+var config = [
   { "type": "heading", "defaultValue": "Turing" },
   { "type": "text", "defaultValue": "A Slides-of-Time-style watchface for Pebble Time 2." },
   {
     "type": "section",
     "items": [
       { "type": "heading", "defaultValue": "Display fields" },
-      { "type": "text", "defaultValue": "Each row around the time splits into a left and right half (two digits each). A \"fills row\" choice on the left takes the whole row. Rows are listed top-to-bottom; the outer rows (lines 2 & 6) are revealed by dragging." }
+      { "type": "text", "defaultValue": intro }
     ]
-  },
-  rowSection("Outer top (line 2)", "OUTER_TOP", "3", "4"),
-  rowSection("Top (line 3)", "TOP", "1", "2"),
-  { "type": "section", "items": [ { "type": "text", "defaultValue": "··· TIME (line 4) ···" } ] },
-  rowSection("Bottom (line 5)", "BOTTOM", "5", "0"),
-  rowSection("Outer bottom (line 6)", "OUTER_BOTTOM", "6", "0"),
+  }
+];
+
+// Rows top-to-bottom around the time. The outer rows only exist with touch.
+if (flags.touchEnabled) config.push(rowSection("Outer Top", "OUTER_TOP", "3", "4"));
+config.push(rowSection("Top", "TOP", "1", "2"));
+config.push({ "type": "section", "items": [ { "type": "text", "defaultValue": "··· Middle (time) ···" } ] });
+config.push(rowSection("Bottom", "BOTTOM", "5", "0"));
+if (flags.touchEnabled) config.push(rowSection("Outer Bottom", "OUTER_BOTTOM", "6", "0"));
+
+config.push(
   {
     "type": "section",
     "items": [
@@ -107,4 +124,6 @@ module.exports = [
     ]
   },
   { "type": "submit", "defaultValue": "Save" }
-];
+);
+
+module.exports = config;

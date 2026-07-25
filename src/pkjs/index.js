@@ -2,6 +2,7 @@ var Clay = require('pebble-clay');
 var clayConfig = require('./config');
 var customClay = require('./custom-clay');
 var clay = new Clay(clayConfig, customClay);
+var flags = require('./build-flags');   // { touchEnabled } baked in by wscript
 
 var WEATHER_REFRESH_MS = 30 * 60 * 1000;
 var PRECIP_HOURS = 12;
@@ -15,9 +16,14 @@ var WEATHER_FIELDS = [7, 8, 9];   // temperature, rain risk %, rain mm
 function weatherNeeded() {
   var s = {};
   try { s = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) { s = {}; }
-  var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT',
-              'OUTER_TOP_LEFT', 'OUTER_TOP_RIGHT',
-              'OUTER_BOTTOM_LEFT', 'OUTER_BOTTOM_RIGHT'];
+  var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT'];
+  // The outer rows only exist in touch builds; ignore any stale value a prior
+  // watchapp config may have left in clay-settings so a watchface build doesn't
+  // keep fetching weather for a row it no longer shows.
+  if (flags.touchEnabled) {
+    keys = keys.concat(['OUTER_TOP_LEFT', 'OUTER_TOP_RIGHT',
+                        'OUTER_BOTTOM_LEFT', 'OUTER_BOTTOM_RIGHT']);
+  }
   for (var i = 0; i < keys.length; ++i) {
     if (WEATHER_FIELDS.indexOf(parseInt(s[keys[i]], 10)) >= 0) return true;
   }
@@ -114,5 +120,8 @@ Pebble.addEventListener('ready', function() {
   setInterval(updateWeather, WEATHER_REFRESH_MS);
 });
 
-// Refresh right away when the user changes which fields are shown.
+// Refresh right away when the user changes which fields are shown. This relies
+// on Clay's own 'webviewclosed' handler (registered by `new Clay(...)` above)
+// running first and persisting the new selection to localStorage['clay-settings'],
+// which weatherNeeded() then reads. Keep the Clay bootstrap ahead of this listener.
 Pebble.addEventListener('webviewclosed', updateWeather);

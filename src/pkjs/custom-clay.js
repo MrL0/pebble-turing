@@ -6,6 +6,7 @@ module.exports = function() {
   function sync(leftKey, rightKey) {
     var left = clayConfig.getItemByMessageKey(leftKey);
     var right = clayConfig.getItemByMessageKey(rightKey);
+    if (!left || !right) return;   // row absent (outer rows in watchface builds)
     var v = parseInt(left.get(), 10);
     if (v === 5 || v === 6) {   // Year / Steps fill the whole row
       right.disable();
@@ -36,7 +37,8 @@ module.exports = function() {
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function() {
     ['OUTER_TOP_LEFT', 'TOP_LEFT', 'BOTTOM_LEFT', 'OUTER_BOTTOM_LEFT'].forEach(function(key) {
-      clayConfig.getItemByMessageKey(key).on('change', syncAll);
+      var item = clayConfig.getItemByMessageKey(key);
+      if (item) item.on('change', syncAll);   // outer rows may be absent (watchface builds)
     });
     clayConfig.getItemById('resetButton').on('click', resetToDefaults);
     syncAll();

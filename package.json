@@ -1,6 +1,6 @@
 {
   "name": "turing",
-  "author": "MakeAwesomeHappen",
+  "author": "DonOregano",
   "version": "1.0.0",
   "keywords": [
     "pebble-app"
@@ -21,7 +21,9 @@
       "watchface": true
     },
     "capabilities": [
-      "health"
+      "health",
+      "configurable",
+      "location"
     ],
     "messageKeys": [
       "TOP_LEFT",
