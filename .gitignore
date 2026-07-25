@@ -8,11 +8,11 @@
 reference/
 
 # Pebble build output
-turing/build/
-turing/.lock-waf_linux_build
+build/
+.lock-waf_linux_build
 
 # emulator screenshots
 pebble_screenshot_*.png
 
 # node
-turing/node_modules/
+node_modules/

@@ -5,8 +5,6 @@ scrambled sliding digits with the current 24-hour time highlighted in a red
 bar, pared back toward a focused "Slides of Time" look and built on the
 Enigma+ sliding-digit engine.
 
-The watchface lives in [`turing/`](turing/).
-
 ## Features
 
 - Four columns of sliding digits; the current time rolls into a red highlight bar.
@@ -34,13 +32,12 @@ With Nix (flakes enabled) and [direnv](https://direnv.net/):
 
 ```sh
 direnv allow            # or: nix develop
-cd turing
 pebble build
 pebble install --emulator emery       # or --phone <ip> / --cloudpebble for a watch
 ```
 
 Without Nix, use a working modern Pebble SDK (Rebble / Core Devices) with the
-`emery` platform and run the same `pebble` commands in `turing/`.
+`emery` platform and run the same `pebble` commands from the repo root.
 
 ## Watchface vs. watchapp (touch)
 
@@ -50,8 +47,8 @@ only (not watchfaces), so touch would do nothing in a watchface anyway — and
 keeping it out avoids ever enabling the touch sensor there.
 
 To build the experimental **interactive watchapp** with drag-to-reveal touch,
-set `"watchapp": { "watchface": false }` in `turing/package.json` and rebuild.
-The `wscript` then defines `ENABLE_TOUCH` and the touch code in `turing.c`
+set `"watchapp": { "watchface": false }` in `package.json` and rebuild.
+The `wscript` then defines `ENABLE_TOUCH` and the touch code in `src/c/turing.c`
 (all guarded by `#ifdef ENABLE_TOUCH`) is included. Launch it from the app menu
 and drag vertically to peek at the rows above/below the time.
 
