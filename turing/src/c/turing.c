@@ -483,11 +483,18 @@ static void bt_handler(bool connected) {
     apply_colors();
 }
 
-// --- Drag-to-reveal (touch, watchapp only) -------------------------------
+// --- Drag-to-reveal (touch) ----------------------------------------------
+// Compiled in only for watchapp builds (ENABLE_TOUCH, set by the wscript when
+// package.json has "watchface": false). Touch is delivered to watchapps only,
+// and gating the code out of watchface builds keeps the touch sensor untouched
+// there. The s_dragging / s_update_pending / s_suppress_roll flags above stay
+// defined in both modes (as always-false) so the shared render code compiles.
+//
 // Each column is a tall ribbon of stacked digits, normally settled so the
 // selected digit sits in the time bar. A vertical drag shifts all four
 // ribbons together (clamped to one row of travel) so the rows clipped just
 // above/below the visible three peek into view; releasing springs them back.
+#ifdef ENABLE_TOUCH
 #define DRAG_REVEAL_MAX  DIGIT_ROW_H   // furthest the ribbons travel (px)
 #define DRAG_SPRINGBACK_MS 250
 
@@ -586,6 +593,7 @@ static void touch_handler(const TouchEvent *event, void *context) {
             break;
     }
 }
+#endif // ENABLE_TOUCH
 
 // Clay sends select values as strings and toggles as ints; normalise.
 static int32_t tuple_int(Tuple *t) {
@@ -699,7 +707,9 @@ void handle_init(void)
     time_box_layer = layer_create(frame);
     layer_set_update_proc(time_box_layer, time_box_layer_update_proc);
     layer_add_child(root_layer, time_box_layer);
+#ifdef ENABLE_TOUCH
     s_band_home = frame;   // settled position the bar springs back to after a drag
+#endif
 
     center = frame.size.h/2;
 
@@ -756,8 +766,10 @@ void handle_init(void)
     });
     apply_colors();
 
+#ifdef ENABLE_TOUCH
     // Drag-to-reveal (touch is delivered to watchapps only, not watchfaces).
     touch_service_subscribe(touch_handler, NULL);
+#endif
 
     // Config message handling.
     app_message_register_inbox_received(inbox_received);
@@ -773,7 +785,9 @@ void handle_init(void)
 void handle_deinit(void)
 {
     tick_timer_service_unsubscribe();
+#ifdef ENABLE_TOUCH
     touch_service_unsubscribe();
+#endif
     connection_service_unsubscribe();
 
     for (int i = 0; i < 4; ++i)

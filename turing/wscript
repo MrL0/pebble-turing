@@ -4,9 +4,17 @@
 # Feel free to customize this to your needs.
 #
 import os.path
+import json
 
 top = '.'
 out = 'build'
+
+
+def _is_watchface():
+    """Read package.json to see whether this build is a watchface."""
+    with open('package.json') as f:
+        pkg = json.load(f)
+    return bool(pkg.get('pebble', {}).get('watchapp', {}).get('watchface', False))
 
 
 def options(ctx):
@@ -29,10 +37,17 @@ def build(ctx):
     build_worker = os.path.exists('worker_src')
     binaries = []
 
+    # Touch code (src/c/turing.c, guarded by ENABLE_TOUCH) is compiled in only
+    # for watchapp builds: touch is delivered to watchapps only, and keeping it
+    # out of watchface builds avoids ever enabling the touch sensor there.
+    enable_touch = not _is_watchface()
+
     cached_env = ctx.env
     for platform in ctx.env.TARGET_PLATFORMS:
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
+        if enable_touch and 'ENABLE_TOUCH' not in ctx.env.DEFINES:
+            ctx.env.append_value('DEFINES', 'ENABLE_TOUCH')
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=app_elf, bin_type='app')
 
