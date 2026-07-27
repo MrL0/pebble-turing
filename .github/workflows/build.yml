@@ -14,17 +14,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      # SDK build deps (emulator libs pulled in too; harmless on CI).
+      # SDK build deps (emulator libs pulled in too; harmless on CI). Node/npm
+      # are preinstalled on the runner, so we don't apt-install them here.
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y nodejs npm \
+          sudo apt-get install -y \
             libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v9
 
       # Pinned to the combo verified for Pebble Time 2 (emery); bump as needed.
       - name: Install pebble-tool
@@ -34,7 +35,7 @@ jobs:
 
       # Cache the downloaded SDK + ARM toolchain so most runs skip the download.
       - name: Cache Pebble SDK
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pebble-sdk
           key: pebble-sdk-4.17
@@ -53,13 +54,13 @@ jobs:
         run: cp build/*.pbw turing.pbw
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: turing-pbw
           path: turing.pbw
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: turing.pbw
