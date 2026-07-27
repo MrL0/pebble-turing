@@ -33,20 +33,17 @@ Enigma+ sliding-digit engine.
 
 ## Building
 
-This repo ships a Nix flake that provides the whole Pebble toolchain (the
-`pebble` tool, emulator and ARM compiler) via
+Building needs a working modern Pebble SDK (Rebble / Core Devices) with the
+`emery` platform. On NixOS, where the official SDK installer does not work, get
+the toolchain (the `pebble` tool, emulator and ARM compiler) via
 [pebble.nix](https://github.com/pebble-dev/pebble.nix).
 
-With Nix (flakes enabled) and [direnv](https://direnv.net/):
+With the `pebble` tool on your PATH, run from the repo root:
 
 ```sh
-direnv allow            # or: nix develop
 pebble build
 pebble install --emulator emery       # or --phone <ip> / --cloudpebble for a watch
 ```
-
-Without Nix, use a working modern Pebble SDK (Rebble / Core Devices) with the
-`emery` platform and run the same `pebble` commands from the repo root.
 
 ## Watchface vs. watchapp (touch)
 
