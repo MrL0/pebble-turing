@@ -26,6 +26,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v9.0.0   # no moving v9 major tag; pin exact
+        with:
+          enable-cache: false   # we install a pinned tool, not project deps
 
       # Pinned to the combo verified for Pebble Time 2 (emery); bump as needed.
       - name: Install pebble-tool
