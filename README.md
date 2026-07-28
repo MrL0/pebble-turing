@@ -5,6 +5,8 @@ scrambled sliding digits with the current 24-hour time highlighted in a red
 bar, pared back toward a focused "Slides of Time" look and built on the
 Enigma+ sliding-digit engine.
 
+[![build](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml/badge.svg)](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml)
+
 > **Compatibility:** Turing currently targets the **Pebble Time 2 (`emery`)
 > only.** Its layout is hand-tuned for the 200×228 display, so it is not built
 > for — and will not look right on — other Pebble models. Support for more
@@ -31,6 +33,15 @@ Enigma+ sliding-digit engine.
   "reset to defaults" button.
 - **Optional touch** (drag to reveal the outer rows) in watchapp builds — see below.
 
+## Install
+
+Prebuilt `.pbw` bundles are published on the
+[Releases](https://github.com/DonOregano/pebble-turing/releases) page, built
+automatically by CI for each tagged version. Download `turing.pbw` from the
+latest release and install it with the Pebble app (or `pebble install
+--cloudpebble` / `pebble install --phone <ip>`). No toolchain needed to just
+run the watchface — building from source is only for development.
+
 ## Building
 
 Building needs a working modern Pebble SDK (Rebble / Core Devices) with the
@@ -43,6 +54,14 @@ With the `pebble` tool on your PATH, run from the repo root:
 ```sh
 pebble build
 pebble install --emulator emery       # or --phone <ip> / --cloudpebble for a watch
+```
+
+CI (GitHub Actions, `.github/workflows/build.yml`) builds the watchface on every
+push and pull request. Pushing a `v*` tag also publishes a Release with the
+`.pbw` attached:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3
 ```
 
 ## Watchface vs. watchapp (touch)

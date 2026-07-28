@@ -54,6 +54,35 @@ pebble install --cloudpebble                   # install to a physical watch
   hardware only. Everything else renders fine in the emulator; a screenshot is
   the quickest correctness check for layout changes.
 
+## Releases & CI
+
+CI lives in `.github/workflows/build.yml` (GitHub Actions, plain
+`ubuntu-latest` — no Nix on the runner; it installs Core Devices' `pebble-tool`
+via `uv` and `pebble sdk activate 4.17`). Two triggers:
+
+- **push / PR to `master`** → builds the watchface as a compile gate and
+  uploads the `.pbw` as a workflow artifact.
+- **push of a `v*` tag** → same build, then attaches the `.pbw` to a GitHub
+  Release (`softprops/action-gh-release`, needs the workflow's
+  `contents: write` permission).
+
+To cut a release, tag a commit on `master` and push the tag:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3   # Release + turing.pbw appear automatically
+```
+
+- Bump `package.json`'s `version` in the same commit you tag, so the release
+  matches the manifest.
+- The runner checks out into a dir named `pebble-turing`, so the build emits
+  `build/pebble-turing.pbw`; the workflow copies it to `turing.pbw` for a stable
+  release-asset name (see the "named after the directory" note above).
+- Only the **watchface** build is released (no touch). To ship a touch
+  `watchapp` build you'd flip `package.json`'s `watchface` flag and rebuild —
+  the workflow does not currently do this.
+- Smoke-test release plumbing with a throwaway tag, then clean up:
+  `gh release delete vX --cleanup-tag --yes && git tag -d vX`.
+
 ## Watchface vs. watchapp (ENABLE_TOUCH)
 
 `package.json` `pebble.watchapp.watchface` is the single toggle:
