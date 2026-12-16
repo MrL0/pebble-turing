@@ -4,9 +4,9 @@
  * Sliding-digit engine adapted from Enigma+ by @neon
  *   (https://github.com/sdneon/Enigma-plus), derived from @chadheim's slider.
  * Built on the modern Pebble SDK, pared back toward a focused "Slides of Time"
- * look: four columns of scrambled digits with the current 24h time highlighted
- * in a red bar. Targets the Pebble Time 2 (emery, 200x228) ONLY for now — the
- * layout is tuned to that display and is not built for other platforms.
+ * look: four columns of scrambled digits with the current time highlighted
+ * in a red bar. Targets the Pebble Time 2 (emery, 200x228) and Pebble Round 2
+ * (gabbro, 260x260 round); the layout is tuned to those two displays.
  *
  * The two rows flanking the time split into left/right 2-digit fields, each
  * configurable (Clay) to show the day, month, ISO week number, battery %,
@@ -27,6 +27,9 @@
 #define BOLD_OFFSET      2
 #define TIME_BAR_HALF    30
 #define TIME_BAR_H       (TIME_BAR_HALF * 2)
+// Round displays: the digit columns keep emery's 200px width, centred, so the
+// rows above and below the time stay inside the circle.
+#define ROUND_DIGITS_W   200
 
 // Field content types (must match the "value" strings in src/pkjs/config.js).
 // Most fields are one half (two digits) of the row above/below the time.
@@ -40,7 +43,7 @@
 #define FIELD_BATTERY 4
 #define FIELD_YEAR    5   // wide (4 digits)
 #define FIELD_STEPS   6   // wide (4 digits)
-#define FIELD_TEMP       7   // weather temperature (°C), from PebbleKit JS
+#define FIELD_TEMP       7   // weather temperature (°C or °F), from PebbleKit JS
 #define FIELD_PRECIP_PCT 8   // rain risk over next 12h (%), from PebbleKit JS
 #define FIELD_PRECIP_MM  9   // rain amount over next 12h (mm), from PebbleKit JS
 
@@ -76,6 +79,7 @@
 #define PERSIST_OBR    14   // outer bottom right
 #define PERSIST_DISABLE_ANIM 15   // disable digit-roll animation entirely
 #define PERSIST_LP_ANIM      16   // disable digit-roll animation at low battery
+#define PERSIST_BAR_COLOR    17   // highlight bar colour, 0xRRGGBB
 
 Window *my_window;
 Layer *time_box_layer;
@@ -120,10 +124,11 @@ static int  s_weight       = WEIGHT_FAUX;
 // while the battery is at/below LOW_POWER_BATT_PCT.
 static bool s_disable_anim = false;
 static bool s_lp_anim      = true;
+static int32_t s_bar_hex   = 0xFF0000;  // highlight bar colour (red)
 
 // Latest weather from PebbleKit JS (-1 = not yet received -> shows random).
 static bool s_have_temp      = false;
-static int  s_weather_temp   = 0;    // °C (signed)
+static int  s_weather_temp   = 0;    // in the unit chosen on the phone (signed)
 static int  s_precip_pct     = -1;   // rain risk over next 12h, %
 static int  s_precip_mm      = -1;   // rain amount over next 12h, mm
 static bool s_temp_neg_blue  = true; // colour sub-zero temperatures blue
@@ -136,6 +141,16 @@ void fill_order(int i);
 static void apply_colors(void);
 static void apply_weight(void);
 static bool field_is_wide(int type);
+
+// The horizontal span the four digit columns share.
+static GRect digits_area(GRect bounds) {
+#if PBL_ROUND
+    return GRect(bounds.origin.x + (bounds.size.w - ROUND_DIGITS_W) / 2, bounds.origin.y,
+                 ROUND_DIGITS_W, bounds.size.h);
+#else
+    return bounds;
+#endif
+}
 
 // Current background colour (inverted while the phone connection is lost).
 static GColor current_bg(void) {
@@ -155,14 +170,14 @@ static bool rolls_disabled(void) {
 }
 
 //
-// Highlight bar (red) for the current time row.
+// Highlight bar for the current time row.
 //
 void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
     GRect bounds = layer_get_bounds(layer);
     GPoint c = grect_center_point(&bounds);
     GRect r = GRect(bounds.origin.x, c.y - TIME_BAR_HALF, bounds.size.w, TIME_BAR_H);
 
-    graphics_context_set_fill_color(ctx, GColorRed);
+    graphics_context_set_fill_color(ctx, GColorFromHEX(s_bar_hex));
     graphics_fill_rect(ctx, r, 0, GCornerNone);
 }
 
@@ -171,9 +186,10 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
 // time in DIGIT_ROW_H units: -1 top, +1 bottom, -2 outer top, +2 outer bottom.)
 static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, int row_off,
                            const char *txt, GFont font) {
-    int colw = bounds.size.w / 4;
+    GRect area = digits_area(bounds);
+    int colw = area.size.w / 4;
     int cy = bounds.size.h / 2;
-    int x = left ? 0 : 2 * colw;
+    int x = area.origin.x + (left ? 0 : 2 * colw);
     int y = cy - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H;
     GRect r = GRect(x, y, 2 * colw, DIGIT_ROW_H);
 
@@ -424,6 +440,7 @@ static void compute_row(int left, int right, struct tm *t, int *cols) {
 
 void display_time(struct tm* tick_time) {
     int h = tick_time->tm_hour;
+    if (!clock_is_24h_style()) h = (h + 11) % 12 + 1;   // 12h clock: 12, 1..11
     int m = tick_time->tm_min;
 
     if (m == 0)
@@ -749,6 +766,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     t = dict_find(iter, MESSAGE_KEY_LOW_POWER_ANIM);
     if (t) { s_lp_anim = (tuple_int(t) != 0); persist_write_bool(PERSIST_LP_ANIM, s_lp_anim); }
 
+    t = dict_find(iter, MESSAGE_KEY_BAR_COLOR);
+    if (t) { s_bar_hex = tuple_int(t); persist_write_int(PERSIST_BAR_COLOR, s_bar_hex); }
+
     apply_weight();
     apply_colors();
     if (s_dragging) {
@@ -785,6 +805,7 @@ static void load_config(void) {
     if (persist_exists(PERSIST_TNBLUE))     s_temp_neg_blue = persist_read_bool(PERSIST_TNBLUE);
     if (persist_exists(PERSIST_DISABLE_ANIM)) s_disable_anim = persist_read_bool(PERSIST_DISABLE_ANIM);
     if (persist_exists(PERSIST_LP_ANIM))      s_lp_anim      = persist_read_bool(PERSIST_LP_ANIM);
+    if (persist_exists(PERSIST_BAR_COLOR))    s_bar_hex      = persist_read_int(PERSIST_BAR_COLOR);
 }
 
 //
@@ -813,6 +834,8 @@ void handle_init(void)
 
     srand(time(NULL));
 
+    GRect area = digits_area(frame);
+
     for (int i = 0; i < 4; ++i)
     {
         fill_order(i);
@@ -821,7 +844,7 @@ void handle_init(void)
 
         // Height must comfortably hold all 18 stacked LECO-60 lines (~64px
         // each) or the text engine truncates the column with an ellipsis.
-        GRect col = GRect(i*frame.size.w/4, 0, frame.size.w/4, 1280);
+        GRect col = GRect(area.origin.x + i*area.size.w/4, 0, area.size.w/4, 1280);
 
         // Faux-bold shadow: same column shifted right, drawn below the
         // main copy. Added first so the crisp main glyphs sit on top.

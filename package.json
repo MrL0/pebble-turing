@@ -7,15 +7,33 @@
   ],
   "private": true,
   "dependencies": {
-    "pebble-clay": "^1.0.4"
+    "@rebble/clay": "^1.1.0"
   },
   "pebble": {
     "displayName": "Turing",
     "uuid": "2a5f4c39-bdaf-4a91-afc9-7033e575324a",
     "sdkVersion": "3",
     "enableMultiJS": true,
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "open-meteo.com"
+          ]
+        },
+        "reason": "To load the weather",
+        "required": false
+      },
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are",
+        "required": false
+      }
+    ],
     "targetPlatforms": [
-      "emery"
+      "emery",
+      "gabbro"
     ],
     "watchapp": {
       "watchface": true
@@ -41,7 +59,9 @@
       "WEATHER_PRECIP_MM",
       "TEMP_NEG_BLUE",
       "DISABLE_ANIM",
-      "LOW_POWER_ANIM"
+      "LOW_POWER_ANIM",
+      "TEMP_UNIT",
+      "BAR_COLOR"
     ],
     "resources": {
       "media": []

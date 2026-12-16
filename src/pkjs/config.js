@@ -11,7 +11,7 @@ var HALF_OPTIONS = [
   { "label": "Month", "value": "2" },
   { "label": "Week number", "value": "3" },
   { "label": "Battery %", "value": "4" },
-  { "label": "Temperature °C", "value": "7" },
+  { "label": "Temperature", "value": "7" },
   { "label": "Rain risk % (12h)", "value": "8" },
   { "label": "Rain mm (12h)", "value": "9" }
 ];
@@ -55,7 +55,7 @@ if (flags.touchEnabled) {
 
 var config = [
   { "type": "heading", "defaultValue": "Turing" },
-  { "type": "text", "defaultValue": "A Slides-of-Time-style watchface for Pebble Time 2." },
+  { "type": "text", "defaultValue": "A Slides-of-Time-style watchface for Pebble Time 2 and Pebble Round 2." },
   {
     "type": "section",
     "items": [
@@ -76,7 +76,7 @@ config.push(
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Digits" },
+      { "type": "heading", "defaultValue": "Appearance" },
       {
         "type": "select",
         "messageKey": "FONT_WEIGHT",
@@ -87,6 +87,12 @@ config.push(
           { "label": "Faux-bold", "value": "1" },
           { "label": "Bold", "value": "2" }
         ]
+      },
+      {
+        "type": "color",
+        "messageKey": "BAR_COLOR",
+        "label": "Bar color",
+        "defaultValue": "FF0000"
       }
     ]
   },
@@ -95,6 +101,16 @@ config.push(
     "items": [
       { "type": "heading", "defaultValue": "Weather" },
       { "type": "text", "defaultValue": "Temperature and precipitation come from your phone's location (Open-Meteo)." },
+      {
+        "type": "select",
+        "messageKey": "TEMP_UNIT",
+        "label": "Temperature unit",
+        "defaultValue": "C",
+        "options": [
+          { "label": "°C", "value": "C" },
+          { "label": "°F", "value": "F" }
+        ]
+      },
       {
         "type": "toggle",
         "messageKey": "TEMP_NEG_BLUE",

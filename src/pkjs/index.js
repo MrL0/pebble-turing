@@ -1,4 +1,4 @@
-var Clay = require('pebble-clay');
+var Clay = require('@rebble/clay');
 var clayConfig = require('./config');
 var customClay = require('./custom-clay');
 var clay = new Clay(clayConfig, customClay);
@@ -10,12 +10,15 @@ var PRECIP_HOURS = 12;
 // Weather field values (must match src/c/turing.c / config.js).
 var WEATHER_FIELDS = [7, 8, 9];   // temperature, rain risk %, rain mm
 
-// True if any of the row fields is currently set to a weather value. Reads the
-// settings Clay persists to localStorage (clay.getSettings() is a parser for the
-// webviewclosed response, not a getter, and throws when called with no args).
+// The settings Clay persists to localStorage (clay.getSettings() is a parser for
+// the webviewclosed response, not a getter, and throws when called with no args).
+function storedSettings() {
+  try { return JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) { return {}; }
+}
+
+// True if any of the row fields is currently set to a weather value.
 function weatherNeeded() {
-  var s = {};
-  try { s = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) { s = {}; }
+  var s = storedSettings();
   var keys = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT'];
   // The outer rows only exist in touch builds; ignore any stale value a prior
   // watchapp config may have left in clay-settings so a watchface build doesn't
@@ -30,9 +33,9 @@ function weatherNeeded() {
   return false;
 }
 
-function sendWeather(tempC, riskPct, rainMm) {
+function sendWeather(temp, riskPct, rainMm) {
   Pebble.sendAppMessage({
-    'WEATHER_TEMP': tempC,
+    'WEATHER_TEMP': temp,
     'WEATHER_PRECIP_PCT': riskPct,
     'WEATHER_PRECIP_MM': rainMm
   });
@@ -83,6 +86,7 @@ function fetchWeather(lat, lon) {
   var url = 'https://api.open-meteo.com/v1/forecast' +
             '?latitude=' + lat + '&longitude=' + lon +
             '&current=temperature_2m' +
+            (storedSettings().TEMP_UNIT === 'F' ? '&temperature_unit=fahrenheit' : '') +
             '&hourly=precipitation,precipitation_probability' +
             '&timezone=auto&forecast_days=2';
 
