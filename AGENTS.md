@@ -6,16 +6,16 @@ to date when you change the build, structure, or the rendering engine.
 ## What this is
 
 **Turing** — a watchface for the **Pebble Time 2** (platform `emery`, 200×228)
-on the modern Pebble SDK. Four columns of scrambled sliding digits; the current
-time (12 or 24-hour, as set on the watch) rolls into a red highlight bar. The
-repo root *is* the Pebble project (flattened — there is no `turing/`
-subdirectory).
+and the **Pebble Round 2** (platform `gabbro`, 260×260 round) on the modern
+Pebble SDK. Four columns of scrambled sliding digits; the current time (12 or
+24-hour, as set on the watch) rolls into a red highlight bar. The repo root *is*
+the Pebble project (flattened — there is no `turing/` subdirectory).
 
 ## Repo layout
 
 ```
-package.json        app metadata: UUID, displayName, targetPlatforms (emery only),
-                    messageKeys, watchapp.watchface flag, pebble-clay dependency
+package.json        app metadata: UUID, displayName, targetPlatforms (emery, gabbro),
+                    messageKeys, watchapp.watchface flag, @rebble/clay dependency
 wscript             waf build; derives ENABLE_TOUCH from the watchface flag (see below)
                     and writes src/pkjs/build-flags.js exposing that flag to the JS
 src/c/turing.c      the whole watchface (single file): render engine + config + weather
@@ -31,19 +31,19 @@ reference/          GIT-IGNORED, local-only. Enigma+ clone + Slides.of.Time.pbw.
 Git-ignored / regenerated: `build/`, `node_modules/`,
 `.lock-waf_linux_build`, `pebble_screenshot_*.png`, `src/pkjs/build-flags.js`.
 A clean checkout rebuilds fully (the build runs `npm install` to fetch
-pebble-clay and regenerates `build-flags.js`).
+@rebble/clay and regenerates `build-flags.js`).
 
 ## Dev environment & commands
 
-Building needs the `pebble` tool with the `emery` platform on your PATH. On
-NixOS, where the official Pebble SDK installer does not work, get the toolchain
-via [pebble.nix](https://github.com/pebble-dev/pebble.nix); otherwise use a
-modern Rebble / Core Devices SDK. With the tool available, run from the repo
-root:
+Building needs the `pebble` tool with the `emery` and `gabbro` platforms on your
+PATH. On NixOS, where the official Pebble SDK installer does not work, get the
+toolchain via [pebble.nix](https://github.com/pebble-dev/pebble.nix); otherwise
+use a modern Rebble / Core Devices SDK. With the tool available, run from the
+repo root:
 
 ```sh
-pebble build                                   # build (emery)
-pebble install --emulator emery                # run in the emulator
+pebble build                                   # build (emery + gabbro)
+pebble install --emulator emery                # run in the emulator (or gabbro)
 pebble install --emulator emery --logs         # + stream APP_LOG (reliable)
 pebble screenshot --emulator emery --no-open   # capture a screenshot
 pebble install --cloudpebble                   # install to a physical watch
@@ -129,6 +129,9 @@ animated so the selected digit sits in the time bar.
   **Outer Top / Top / Middle / Bottom / Outer Bottom** (no line numbers).
 - Geometry constants: `DIGIT_ROW_H 60` (row step), `DIGIT_CENTER_OFF 40`,
   `TIME_BAR_HALF 30` (bar half-height), `BOLD_OFFSET 2` (faux-bold shadow x).
+- Round displays: the bar spans the whole width, but the columns keep emery's
+  200px (`ROUND_DIGITS_W`), centred by `digits_area()`, so that the rows next to
+  the time stay inside the circle.
 
 `display_time()` is the single reflow: restore scrambled ribbon, `compute_row`
 each configurable row, `change_digits` per column. Called on minute tick and

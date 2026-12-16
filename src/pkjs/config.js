@@ -55,7 +55,7 @@ if (flags.touchEnabled) {
 
 var config = [
   { "type": "heading", "defaultValue": "Turing" },
-  { "type": "text", "defaultValue": "A Slides-of-Time-style watchface for Pebble Time 2." },
+  { "type": "text", "defaultValue": "A Slides-of-Time-style watchface for Pebble Time 2 and Pebble Round 2." },
   {
     "type": "section",
     "items": [

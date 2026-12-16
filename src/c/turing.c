@@ -5,8 +5,8 @@
  *   (https://github.com/sdneon/Enigma-plus), derived from @chadheim's slider.
  * Built on the modern Pebble SDK, pared back toward a focused "Slides of Time"
  * look: four columns of scrambled digits with the current time highlighted
- * in a red bar. Targets the Pebble Time 2 (emery, 200x228) ONLY for now — the
- * layout is tuned to that display and is not built for other platforms.
+ * in a red bar. Targets the Pebble Time 2 (emery, 200x228) and Pebble Round 2
+ * (gabbro, 260x260 round); the layout is tuned to those two displays.
  *
  * The two rows flanking the time split into left/right 2-digit fields, each
  * configurable (Clay) to show the day, month, ISO week number, battery %,
@@ -27,6 +27,9 @@
 #define BOLD_OFFSET      2
 #define TIME_BAR_HALF    30
 #define TIME_BAR_H       (TIME_BAR_HALF * 2)
+// Round displays: the digit columns keep emery's 200px width, centred, so the
+// rows above and below the time stay inside the circle.
+#define ROUND_DIGITS_W   200
 
 // Field content types (must match the "value" strings in src/pkjs/config.js).
 // Most fields are one half (two digits) of the row above/below the time.
@@ -137,6 +140,16 @@ static void apply_colors(void);
 static void apply_weight(void);
 static bool field_is_wide(int type);
 
+// The horizontal span the four digit columns share.
+static GRect digits_area(GRect bounds) {
+#if PBL_ROUND
+    return GRect(bounds.origin.x + (bounds.size.w - ROUND_DIGITS_W) / 2, bounds.origin.y,
+                 ROUND_DIGITS_W, bounds.size.h);
+#else
+    return bounds;
+#endif
+}
+
 // Current background colour (inverted while the phone connection is lost).
 static GColor current_bg(void) {
     return (s_bt_invert && !s_connected) ? GColorWhite : GColorBlack;
@@ -171,9 +184,10 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
 // time in DIGIT_ROW_H units: -1 top, +1 bottom, -2 outer top, +2 outer bottom.)
 static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, int row_off,
                            const char *txt, GFont font) {
-    int colw = bounds.size.w / 4;
+    GRect area = digits_area(bounds);
+    int colw = area.size.w / 4;
     int cy = bounds.size.h / 2;
-    int x = left ? 0 : 2 * colw;
+    int x = area.origin.x + (left ? 0 : 2 * colw);
     int y = cy - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H;
     GRect r = GRect(x, y, 2 * colw, DIGIT_ROW_H);
 
@@ -814,6 +828,8 @@ void handle_init(void)
 
     srand(time(NULL));
 
+    GRect area = digits_area(frame);
+
     for (int i = 0; i < 4; ++i)
     {
         fill_order(i);
@@ -822,7 +838,7 @@ void handle_init(void)
 
         // Height must comfortably hold all 18 stacked LECO-60 lines (~64px
         // each) or the text engine truncates the column with an ellipsis.
-        GRect col = GRect(i*frame.size.w/4, 0, frame.size.w/4, 1280);
+        GRect col = GRect(area.origin.x + i*area.size.w/4, 0, area.size.w/4, 1280);
 
         // Faux-bold shadow: same column shifted right, drawn below the
         // main copy. Added first so the crisp main glyphs sit on top.

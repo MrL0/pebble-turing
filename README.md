@@ -1,16 +1,16 @@
 # Turing
 
-A **Pebble Time 2** (platform `emery`, 200×228) watchface: four columns of
-scrambled sliding digits with the current time highlighted in a red bar (12 or
-24-hour, as set on the watch), pared back toward a focused "Slides of Time" look
-and built on the Enigma+ sliding-digit engine.
+A **Pebble Time 2** (platform `emery`, 200×228) and **Pebble Round 2** (platform
+`gabbro`, 260×260) watchface: four columns of scrambled sliding digits with the
+current time highlighted in a red bar (12 or 24-hour, as set on the watch),
+pared back toward a focused "Slides of Time" look and built on the Enigma+
+sliding-digit engine.
 
 [![build](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml/badge.svg)](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml)
 
-> **Compatibility:** Turing currently targets the **Pebble Time 2 (`emery`)
-> only.** Its layout is hand-tuned for the 200×228 display, so it is not built
-> for — and will not look right on — other Pebble models. Support for more
-> platforms may come later.
+> **Compatibility:** Turing targets the **Pebble Time 2 (`emery`)** and the
+> **Pebble Round 2 (`gabbro`)**. Its layout is hand-tuned for these displays, so
+> it is not built for — and will not look right on — other Pebble models.
 
 ## Features
 
@@ -45,15 +45,15 @@ run the watchface — building from source is only for development.
 ## Building
 
 Building needs a working modern Pebble SDK (Rebble / Core Devices) with the
-`emery` platform. On NixOS, where the official SDK installer does not work, get
-the toolchain (the `pebble` tool, emulator and ARM compiler) via
+`emery` and `gabbro` platforms. On NixOS, where the official SDK installer does
+not work, get the toolchain (the `pebble` tool, emulator and ARM compiler) via
 [pebble.nix](https://github.com/pebble-dev/pebble.nix).
 
 With the `pebble` tool on your PATH, run from the repo root:
 
 ```sh
 pebble build
-pebble install --emulator emery       # or --phone <ip> / --cloudpebble for a watch
+pebble install --emulator emery       # or gabbro, --phone <ip> / --cloudpebble for a watch
 ```
 
 CI (GitHub Actions, `.github/workflows/build.yml`) builds the watchface on every
