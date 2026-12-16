@@ -1,9 +1,9 @@
 # Turing
 
 A **Pebble Time 2** (platform `emery`, 200×228) watchface: four columns of
-scrambled sliding digits with the current 24-hour time highlighted in a red
-bar, pared back toward a focused "Slides of Time" look and built on the
-Enigma+ sliding-digit engine.
+scrambled sliding digits with the current time highlighted in a red bar (12 or
+24-hour, as set on the watch), pared back toward a focused "Slides of Time" look
+and built on the Enigma+ sliding-digit engine.
 
 [![build](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml/badge.svg)](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml)
 

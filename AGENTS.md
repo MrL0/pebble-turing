@@ -7,8 +7,9 @@ to date when you change the build, structure, or the rendering engine.
 
 **Turing** — a watchface for the **Pebble Time 2** (platform `emery`, 200×228)
 on the modern Pebble SDK. Four columns of scrambled sliding digits; the current
-24-hour time rolls into a red highlight bar. The repo root *is* the Pebble
-project (flattened — there is no `turing/` subdirectory).
+time (12 or 24-hour, as set on the watch) rolls into a red highlight bar. The
+repo root *is* the Pebble project (flattened — there is no `turing/`
+subdirectory).
 
 ## Repo layout
 

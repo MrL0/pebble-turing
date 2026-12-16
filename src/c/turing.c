@@ -4,7 +4,7 @@
  * Sliding-digit engine adapted from Enigma+ by @neon
  *   (https://github.com/sdneon/Enigma-plus), derived from @chadheim's slider.
  * Built on the modern Pebble SDK, pared back toward a focused "Slides of Time"
- * look: four columns of scrambled digits with the current 24h time highlighted
+ * look: four columns of scrambled digits with the current time highlighted
  * in a red bar. Targets the Pebble Time 2 (emery, 200x228) ONLY for now — the
  * layout is tuned to that display and is not built for other platforms.
  *
@@ -424,6 +424,7 @@ static void compute_row(int left, int right, struct tm *t, int *cols) {
 
 void display_time(struct tm* tick_time) {
     int h = tick_time->tm_hour;
+    if (!clock_is_24h_style()) h = (h + 11) % 12 + 1;   // 12h clock: 12, 1..11
     int m = tick_time->tm_min;
 
     if (m == 0)
