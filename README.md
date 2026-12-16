@@ -25,8 +25,8 @@ sliding-digit engine.
 - **Weather** from your phone's location via PebbleKit JS ([Open-Meteo](https://open-meteo.com/)).
   A weather field shows `EE` if the fetch can't complete.
 - Sub-zero temperatures are shown in blue (the number font has no minus glyph).
-- Digit weight (normal / faux-bold / bold), and optional colour inversion when
-  the phone connection is lost.
+- Digit weight (normal / faux-bold / bold), the colour of the time bar, and
+  optional colour inversion when the phone connection is lost.
 - **Low-power options** — turn off the per-minute sliding animation (digits then
   snap into place), either always or only below 15% battery, to extend battery life.
 - Settings via [Clay](https://github.com/pebble/clay), including a

@@ -79,6 +79,7 @@
 #define PERSIST_OBR    14   // outer bottom right
 #define PERSIST_DISABLE_ANIM 15   // disable digit-roll animation entirely
 #define PERSIST_LP_ANIM      16   // disable digit-roll animation at low battery
+#define PERSIST_BAR_COLOR    17   // highlight bar colour, 0xRRGGBB
 
 Window *my_window;
 Layer *time_box_layer;
@@ -123,6 +124,7 @@ static int  s_weight       = WEIGHT_FAUX;
 // while the battery is at/below LOW_POWER_BATT_PCT.
 static bool s_disable_anim = false;
 static bool s_lp_anim      = true;
+static int32_t s_bar_hex   = 0xFF0000;  // highlight bar colour (red)
 
 // Latest weather from PebbleKit JS (-1 = not yet received -> shows random).
 static bool s_have_temp      = false;
@@ -168,14 +170,14 @@ static bool rolls_disabled(void) {
 }
 
 //
-// Highlight bar (red) for the current time row.
+// Highlight bar for the current time row.
 //
 void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
     GRect bounds = layer_get_bounds(layer);
     GPoint c = grect_center_point(&bounds);
     GRect r = GRect(bounds.origin.x, c.y - TIME_BAR_HALF, bounds.size.w, TIME_BAR_H);
 
-    graphics_context_set_fill_color(ctx, GColorRed);
+    graphics_context_set_fill_color(ctx, GColorFromHEX(s_bar_hex));
     graphics_fill_rect(ctx, r, 0, GCornerNone);
 }
 
@@ -764,6 +766,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     t = dict_find(iter, MESSAGE_KEY_LOW_POWER_ANIM);
     if (t) { s_lp_anim = (tuple_int(t) != 0); persist_write_bool(PERSIST_LP_ANIM, s_lp_anim); }
 
+    t = dict_find(iter, MESSAGE_KEY_BAR_COLOR);
+    if (t) { s_bar_hex = tuple_int(t); persist_write_int(PERSIST_BAR_COLOR, s_bar_hex); }
+
     apply_weight();
     apply_colors();
     if (s_dragging) {
@@ -800,6 +805,7 @@ static void load_config(void) {
     if (persist_exists(PERSIST_TNBLUE))     s_temp_neg_blue = persist_read_bool(PERSIST_TNBLUE);
     if (persist_exists(PERSIST_DISABLE_ANIM)) s_disable_anim = persist_read_bool(PERSIST_DISABLE_ANIM);
     if (persist_exists(PERSIST_LP_ANIM))      s_lp_anim      = persist_read_bool(PERSIST_LP_ANIM);
+    if (persist_exists(PERSIST_BAR_COLOR))    s_bar_hex      = persist_read_int(PERSIST_BAR_COLOR);
 }
 
 //

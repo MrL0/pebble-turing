@@ -76,7 +76,7 @@ config.push(
   {
     "type": "section",
     "items": [
-      { "type": "heading", "defaultValue": "Digits" },
+      { "type": "heading", "defaultValue": "Appearance" },
       {
         "type": "select",
         "messageKey": "FONT_WEIGHT",
@@ -87,6 +87,12 @@ config.push(
           { "label": "Faux-bold", "value": "1" },
           { "label": "Bold", "value": "2" }
         ]
+      },
+      {
+        "type": "color",
+        "messageKey": "BAR_COLOR",
+        "label": "Bar color",
+        "defaultValue": "FF0000"
       }
     ]
   },

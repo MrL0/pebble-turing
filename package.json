@@ -43,7 +43,8 @@
       "TEMP_NEG_BLUE",
       "DISABLE_ANIM",
       "LOW_POWER_ANIM",
-      "TEMP_UNIT"
+      "TEMP_UNIT",
+      "BAR_COLOR"
     ],
     "resources": {
       "media": []

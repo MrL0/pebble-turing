@@ -122,11 +122,11 @@ animated so the selected digit sits in the time bar.
   sync. `set_digit` positions/animates the column (1000ms roll), unless
   `rolls_disabled()` (animation off, or low-power mode below `LOW_POWER_BATT_PCT`
   battery) — then it snaps straight to the target with no animation.
-- **Rows around the time** (`change_digits` places all four via `off`):
-  line 2 outer-top `off=-4`, line 3 top `-2`, line 4 TIME, line 5 bottom `+2`,
-  line 6 outer-bottom `+4`. The red bar (`time_box_layer`) is drawn at centre.
-  Line numbers are internal geometry only; the config UI names these rows
-  **Outer Top / Top / Middle / Bottom / Outer Bottom** (no line numbers).
+- **Rows around the time** (`change_digits` places all four via `off`): line 2
+  outer-top `off=-4`, line 3 top `-2`, line 4 TIME, line 5 bottom `+2`, line 6
+  outer-bottom `+4`. The bar (`time_box_layer`, red by default) is drawn at
+  centre. Line numbers are internal geometry only; the config UI names these
+  rows **Outer Top / Top / Middle / Bottom / Outer Bottom** (no line numbers).
 - Geometry constants: `DIGIT_ROW_H 60` (row step), `DIGIT_CENTER_OFF 40`,
   `TIME_BAR_HALF 30` (bar half-height), `BOLD_OFFSET 2` (faux-bold shadow x).
 - Round displays: the bar spans the whole width, but the columns keep emery's
@@ -150,12 +150,13 @@ Four half-row fields per row, left+right; values (must match `config.js` and the
 Settings via [Clay](https://github.com/pebble/clay). Message keys (in
 `package.json` and read in `inbox_received`): `OUTER_TOP_{LEFT,RIGHT}`,
 `TOP_{LEFT,RIGHT}`, `BOTTOM_{LEFT,RIGHT}`, `OUTER_BOTTOM_{LEFT,RIGHT}`,
-`FONT_WEIGHT`, `BT_INVERT`, `TEMP_NEG_BLUE`, `DISABLE_ANIM`, `LOW_POWER_ANIM`,
-and the JS→watch `WEATHER_{TEMP,PRECIP_PCT,PRECIP_MM}`. Each user setting
-persists under a `PERSIST_*` key (1-16). `config.js` builds per-row sections via a `rowSection`
-helper; `custom-clay.js` disables a row's right select when its left is wide and
-wires the "reset to defaults" button (resets all fields in the form, then Save
-sends defaults to the watch — no watch-side reset code needed).
+`FONT_WEIGHT`, `BAR_COLOR`, `BT_INVERT`, `TEMP_NEG_BLUE`, `DISABLE_ANIM`,
+`LOW_POWER_ANIM`, and the JS→watch `WEATHER_{TEMP,PRECIP_PCT,PRECIP_MM}`. Each
+user setting persists under a `PERSIST_*` key (1-17). `config.js` builds per-row
+sections via a `rowSection` helper; `custom-clay.js` disables a row's right
+select when its left is wide and wires the "reset to defaults" button (resets
+all fields in the form, then Save sends defaults to the watch — no watch-side
+reset code needed).
 
 The **outer rows** (Outer Top / Outer Bottom) are only drag-reachable, so
 `config.js` omits their sections in watchface builds. It decides via the
