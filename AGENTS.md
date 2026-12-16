@@ -141,7 +141,7 @@ config/weather updates.
 
 Four half-row fields per row, left+right; values (must match `config.js` and the
 `FIELD_*` defines): `0` random, `1` day, `2` month, `3` ISO week, `4` battery %,
-`7` temp °C, `8` rain risk %, `9` rain mm. Left fields also offer **wide**
+`7` temperature, `8` rain risk %, `9` rain mm. Left fields also offer **wide**
 (fills the whole row, disables the right field): `5` year, `6` steps.
 `compute_row`/`compute_half`/`compute_wide` produce the digits; `field_is_wide`.
 
@@ -179,7 +179,8 @@ settings, read `localStorage['clay-settings']` (see `weatherNeeded()`).
 ## Weather
 
 `index.js` fetches from [Open-Meteo](https://open-meteo.com/) using the phone's
-geolocation, only when a weather field is configured, and pushes
+geolocation, only when a weather field is configured, in the unit of the
+`TEMP_UNIT` setting (`C`/`F`, used on the phone only), and pushes
 temp/rain%/rain-mm to the watch. On **any** failure (no location, network/timeout,
 or bad response) it sends the sentinel `999` for all three; the watch renders a
 weather field whose value is `WEATHER_ERR` (999) as **"EE"** (via `GLYPH_E`)

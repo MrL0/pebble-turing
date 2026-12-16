@@ -11,7 +11,7 @@ var HALF_OPTIONS = [
   { "label": "Month", "value": "2" },
   { "label": "Week number", "value": "3" },
   { "label": "Battery %", "value": "4" },
-  { "label": "Temperature °C", "value": "7" },
+  { "label": "Temperature", "value": "7" },
   { "label": "Rain risk % (12h)", "value": "8" },
   { "label": "Rain mm (12h)", "value": "9" }
 ];
@@ -95,6 +95,16 @@ config.push(
     "items": [
       { "type": "heading", "defaultValue": "Weather" },
       { "type": "text", "defaultValue": "Temperature and precipitation come from your phone's location (Open-Meteo)." },
+      {
+        "type": "select",
+        "messageKey": "TEMP_UNIT",
+        "label": "Temperature unit",
+        "defaultValue": "C",
+        "options": [
+          { "label": "°C", "value": "C" },
+          { "label": "°F", "value": "F" }
+        ]
+      },
       {
         "type": "toggle",
         "messageKey": "TEMP_NEG_BLUE",

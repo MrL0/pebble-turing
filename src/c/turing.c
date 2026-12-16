@@ -43,7 +43,7 @@
 #define FIELD_BATTERY 4
 #define FIELD_YEAR    5   // wide (4 digits)
 #define FIELD_STEPS   6   // wide (4 digits)
-#define FIELD_TEMP       7   // weather temperature (°C), from PebbleKit JS
+#define FIELD_TEMP       7   // weather temperature (°C or °F), from PebbleKit JS
 #define FIELD_PRECIP_PCT 8   // rain risk over next 12h (%), from PebbleKit JS
 #define FIELD_PRECIP_MM  9   // rain amount over next 12h (mm), from PebbleKit JS
 
@@ -126,7 +126,7 @@ static bool s_lp_anim      = true;
 
 // Latest weather from PebbleKit JS (-1 = not yet received -> shows random).
 static bool s_have_temp      = false;
-static int  s_weather_temp   = 0;    // °C (signed)
+static int  s_weather_temp   = 0;    // in the unit chosen on the phone (signed)
 static int  s_precip_pct     = -1;   // rain risk over next 12h, %
 static int  s_precip_mm      = -1;   // rain amount over next 12h, mm
 static bool s_temp_neg_blue  = true; // colour sub-zero temperatures blue

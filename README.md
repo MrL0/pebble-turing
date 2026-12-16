@@ -18,10 +18,10 @@ sliding-digit engine.
 - **Configurable rows** around the time — Top and Bottom, plus Outer Top and
   Outer Bottom in touch (watchapp) builds — each split into a left and right
   two-digit field. Each field can show: day, month, ISO week number, battery %,
-  temperature (°C), rain risk % (12 h), rain amount mm (12 h), or random digits.
-  A left field can instead be a **wide** four-digit value (year or step count)
-  that fills the whole row. The outer rows are drag-revealed, so they only
-  appear in the config of touch builds.
+  temperature (°C or °F), rain risk % (12 h), rain amount mm (12 h), or random
+  digits. A left field can instead be a **wide** four-digit value (year or step
+  count) that fills the whole row. The outer rows are drag-revealed, so they
+  only appear in the config of touch builds.
 - **Weather** from your phone's location via PebbleKit JS ([Open-Meteo](https://open-meteo.com/)).
   A weather field shows `EE` if the fetch can't complete.
 - Sub-zero temperatures are shown in blue (the number font has no minus glyph).
