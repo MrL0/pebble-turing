@@ -27,6 +27,9 @@
 #define BOLD_OFFSET      2
 #define TIME_BAR_HALF    30
 #define TIME_BAR_H       (TIME_BAR_HALF * 2)
+// Space around the block behind a temperature field.
+#define TEMP_BLOCK_GAP_X 2
+#define TEMP_BLOCK_GAP_Y 4
 // Round displays: the digit columns keep emery's 200px width, centred, so the
 // rows above and below the time stay inside the circle.
 #define ROUND_DIGITS_W   200
@@ -58,6 +61,11 @@
 #define WEIGHT_FAUX   1
 #define WEIGHT_BOLD   2
 
+// Temperature style options (must match "value" strings in src/pkjs/config.js).
+#define TEMP_STYLE_NORMAL 0   // white digits, like every other field
+#define TEMP_STYLE_BLOCK  1   // on a block in the bar colour
+#define TEMP_STYLE_DIGITS 2   // digits in the bar colour
+
 // Below this battery %, low-power mode (s_lp_anim) skips the digit-roll
 // animation so the CPU isn't woken ~1s each minute just to animate.
 #define LOW_POWER_BATT_PCT 15
@@ -80,6 +88,7 @@
 #define PERSIST_DISABLE_ANIM 15   // disable digit-roll animation entirely
 #define PERSIST_LP_ANIM      16   // disable digit-roll animation at low battery
 #define PERSIST_BAR_COLOR    17   // highlight bar colour, 0xRRGGBB
+#define PERSIST_TEMP_STYLE   18   // how a temperature field stands out
 
 Window *my_window;
 Layer *time_box_layer;
@@ -132,6 +141,7 @@ static int  s_weather_temp   = 0;    // in the unit chosen on the phone (signed)
 static int  s_precip_pct     = -1;   // rain risk over next 12h, %
 static int  s_precip_mm      = -1;   // rain amount over next 12h, mm
 static bool s_temp_neg_blue  = true; // colour sub-zero temperatures blue
+static int  s_temp_style     = TEMP_STYLE_NORMAL;
 
 //forward declaration
 void display_time(struct tm* tick_time);
@@ -172,6 +182,48 @@ static bool rolls_disabled(void) {
 //
 // Highlight bar for the current time row.
 //
+// True when the shown temperature is marked blue for being below zero.
+static bool temp_is_blue(void) {
+    return s_temp_neg_blue && s_have_temp && s_weather_temp < 0;
+}
+
+// The half-row of two digits; row_off is the row's whole-row offset from the
+// time in DIGIT_ROW_H units: -1 top, +1 bottom, -2 outer top, +2 outer bottom.
+static GRect half_row_rect(GRect bounds, bool left, int row_off) {
+    GRect area = digits_area(bounds);
+    int w = area.size.w / 2;
+    return GRect(area.origin.x + (left ? 0 : w),
+                 bounds.size.h / 2 - DIGIT_ROW_H / 2 + row_off * DIGIT_ROW_H, w, DIGIT_ROW_H);
+}
+
+// Draws one temperature half-row.
+typedef void (*TempHalfDraw)(GContext *ctx, GRect bounds, bool left, int row_off);
+
+// Call draw for a row's temperature half(s). A wide left field fills the whole
+// row (its right half is disabled and never shows temperature), matching the
+// override compute_row() applies when it lays the row's digits down.
+static void draw_temp_row(GContext *ctx, GRect bounds, int left, int right, int row_off,
+                          TempHalfDraw draw) {
+    if (field_is_wide(left)) return;
+    if (left  == FIELD_TEMP) draw(ctx, bounds, true,  row_off);
+    if (right == FIELD_TEMP) draw(ctx, bounds, false, row_off);
+}
+
+static void draw_temp_rows(GContext *ctx, GRect bounds, TempHalfDraw draw) {
+    draw_temp_row(ctx, bounds, s_outer_top_left,    s_outer_top_right,    -2, draw);
+    draw_temp_row(ctx, bounds, s_top_left,          s_top_right,          -1, draw);
+    draw_temp_row(ctx, bounds, s_bottom_left,       s_bottom_right,        1, draw);
+    draw_temp_row(ctx, bounds, s_outer_bottom_left, s_outer_bottom_right,  2, draw);
+}
+
+// A block behind the temperature, inset so it stays apart from the time bar.
+static void draw_temp_block(GContext *ctx, GRect bounds, bool left, int row_off) {
+    GRect r = half_row_rect(bounds, left, row_off);
+    r = grect_inset(r, GEdgeInsets(TEMP_BLOCK_GAP_Y, TEMP_BLOCK_GAP_X));
+    graphics_context_set_fill_color(ctx, temp_is_blue() ? GColorBlue : GColorFromHEX(s_bar_hex));
+    graphics_fill_rect(ctx, r, 0, GCornerNone);
+}
+
 void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
     GRect bounds = layer_get_bounds(layer);
     GPoint c = grect_center_point(&bounds);
@@ -179,63 +231,62 @@ void time_box_layer_update_proc(Layer *layer, GContext *ctx) {
 
     graphics_context_set_fill_color(ctx, GColorFromHEX(s_bar_hex));
     graphics_fill_rect(ctx, r, 0, GCornerNone);
+
+    if (s_temp_style == TEMP_STYLE_BLOCK && s_have_temp) {
+        draw_temp_rows(ctx, bounds, draw_temp_block);
+    }
 }
 
-// Redraw one temperature half-row in blue, covering the white sliding digit.
-// (left picks which two columns; row_off is the row's whole-row offset from the
-// time in DIGIT_ROW_H units: -1 top, +1 bottom, -2 outer top, +2 outer bottom.)
-static void draw_blue_temp(GContext *ctx, GRect bounds, bool left, int row_off,
-                           const char *txt, GFont font) {
-    GRect area = digits_area(bounds);
-    int colw = area.size.w / 4;
-    int cy = bounds.size.h / 2;
-    int x = area.origin.x + (left ? 0 : 2 * colw);
-    int y = cy - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H;
-    GRect r = GRect(x, y, 2 * colw, DIGIT_ROW_H);
+// True when the overlay paints the temperature digits: in the bar colour, or
+// blue below zero. (On a block they stay white and the block turns blue.)
+static bool temp_digits_colored(void) {
+    if (!s_have_temp || s_temp_style == TEMP_STYLE_BLOCK) return false;
+    return s_temp_style == TEMP_STYLE_DIGITS || temp_is_blue();
+}
+
+// Redraw one temperature half-row in colour, covering the white sliding digits.
+static void draw_temp_digits(GContext *ctx, GRect bounds, bool left, int row_off) {
+    GRect r = half_row_rect(bounds, left, row_off);
 
     graphics_context_set_fill_color(ctx, current_bg());
     graphics_fill_rect(ctx, r, 0, GCornerNone);
 
-    graphics_context_set_text_color(ctx, GColorBlue);
-    graphics_draw_text(ctx, txt, font, r, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-    if (s_weight == WEIGHT_FAUX) {
-        r.origin.x += BOLD_OFFSET;
-        graphics_draw_text(ctx, txt, font, r, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    char txt[3] = "EE";
+    if (s_weather_temp != WEATHER_ERR) {
+        int v = s_weather_temp < 0 ? -s_weather_temp : s_weather_temp;
+        if (v > 99) v = 99;
+        snprintf(txt, sizeof(txt), "%02d", v);
     }
-}
-
-// Recolour a row's temperature half(s) blue. A wide left field fills the whole
-// row (its right half is disabled and never shows temperature), matching the
-// override compute_row() applies when it lays the row's digits down.
-static void draw_temp_row(GContext *ctx, GRect bounds, int left, int right,
-                          int row_off, const char *txt, GFont font) {
-    if (field_is_wide(left)) return;
-    if (left  == FIELD_TEMP) draw_blue_temp(ctx, bounds, true,  row_off, txt, font);
-    if (right == FIELD_TEMP) draw_blue_temp(ctx, bounds, false, row_off, txt, font);
-}
-
-//
-// Overlay that recolours sub-zero temperature fields blue (the LECO font has
-// no minus glyph, so blue is the sign indicator).
-//
-void weather_layer_update_proc(Layer *layer, GContext *ctx) {
-    if (!s_temp_neg_blue || !s_have_temp || s_weather_temp >= 0) return;
-
-    int v = -s_weather_temp;
-    if (v > 99) v = 99;
-    char txt[3];
-    snprintf(txt, sizeof(txt), "%02d", v);
 
     const char *key = (s_weight == WEIGHT_BOLD)
         ? FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM
         : FONT_KEY_LECO_60_NUMBERS_AM_PM;
     GFont font = fonts_get_system_font(key);
-    GRect bounds = layer_get_bounds(layer);
+    graphics_context_set_text_color(ctx, temp_is_blue() ? GColorBlue : GColorFromHEX(s_bar_hex));
 
-    draw_temp_row(ctx, bounds, s_outer_top_left,     s_outer_top_right,     -2, txt, font);
-    draw_temp_row(ctx, bounds, s_top_left,           s_top_right,           -1, txt, font);
-    draw_temp_row(ctx, bounds, s_bottom_left,        s_bottom_right,         1, txt, font);
-    draw_temp_row(ctx, bounds, s_outer_bottom_left,  s_outer_bottom_right,   2, txt, font);
+    // Each digit is centred in its own column, where the white one is.
+    int colw = r.size.w / 2;
+    for (int i = 0; i < 2; ++i) {
+        char digit[2] = { txt[i], '\0' };
+        GRect d = GRect(r.origin.x + i * colw,
+                        bounds.size.h / 2 - DIGIT_CENTER_OFF + row_off * DIGIT_ROW_H,
+                        colw, DIGIT_ROW_H + DIGIT_CENTER_OFF / 2);
+        graphics_draw_text(ctx, digit, font, d, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+        if (s_weight == WEIGHT_FAUX) {
+            d.origin.x += BOLD_OFFSET;
+            graphics_draw_text(ctx, digit, font, d, GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+        }
+    }
+}
+
+//
+// Overlay that recolours temperature fields: in the bar colour if chosen, and
+// blue below zero (the LECO font has no minus glyph, so blue is the sign
+// indicator).
+//
+void weather_layer_update_proc(Layer *layer, GContext *ctx) {
+    if (!temp_digits_colored()) return;
+    draw_temp_rows(ctx, layer_get_bounds(layer), draw_temp_digits);
 }
 
 // Write char c at line position p (even index) in a column, keeping the
@@ -469,10 +520,10 @@ void display_time(struct tm* tick_time) {
     change_digits(2, m/10, otop[2], top[2], btm[2], obtm[2]);
     change_digits(3, m%10, otop[3], top[3], btm[3], obtm[3]);
 
-    // The overlay only paints for a shown sub-zero temperature; skip its dirty
+    // The overlay only paints for a coloured temperature; skip its dirty
     // in the common case. (The digit columns dirtied above already force a
     // full-tree redraw, so the overlay's update proc still runs when needed.)
-    if (weather_layer && s_temp_neg_blue && s_have_temp && s_weather_temp < 0) {
+    if (weather_layer && temp_digits_colored()) {
         layer_mark_dirty(weather_layer);
     }
 }
@@ -586,13 +637,13 @@ static int16_t s_drag_base_y[4] = {0};   // frame origin.y per column at touchdo
 static int16_t s_band_base_y  = 0;       // time bar frame origin.y at touchdown
 static GRect   s_band_home;              // time bar's settled frame (set at init)
 static PropertyAnimation *s_band_anim = NULL;
-static int16_t s_weather_base_y = 0;     // blue-temp overlay frame origin.y at touchdown
+static int16_t s_weather_base_y = 0;     // temperature overlay frame origin.y at touchdown
 static GRect   s_weather_home;           // overlay's settled frame (set at init)
 static PropertyAnimation *s_weather_anim = NULL;
 
-// Offset every ribbon (main + bold shadow), the time bar, and the blue-temp
+// Offset every ribbon (main + bold shadow), the time bar, and the temperature
 // overlay from their captured base positions, so the highlighted digit (and any
-// sub-zero temperature painted over it) stays aligned under the bar.
+// coloured temperature painted over it) stays aligned under the bar.
 static void drag_apply(int16_t dy) {
     for (int i = 0; i < 4; ++i) {
         Layer *l  = text_layer_get_layer(text_layer[i]);
@@ -760,6 +811,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     t = dict_find(iter, MESSAGE_KEY_TEMP_NEG_BLUE);
     if (t) { s_temp_neg_blue = (tuple_int(t) != 0); persist_write_bool(PERSIST_TNBLUE, s_temp_neg_blue); }
 
+    t = dict_find(iter, MESSAGE_KEY_TEMP_STYLE);
+    if (t) { s_temp_style = tuple_int(t); persist_write_int(PERSIST_TEMP_STYLE, s_temp_style); }
+
     t = dict_find(iter, MESSAGE_KEY_DISABLE_ANIM);
     if (t) { s_disable_anim = (tuple_int(t) != 0); persist_write_bool(PERSIST_DISABLE_ANIM, s_disable_anim); }
 
@@ -803,6 +857,7 @@ static void load_config(void) {
     if (persist_exists(PERSIST_PRECIP_PCT)) s_precip_pct    = persist_read_int(PERSIST_PRECIP_PCT);
     if (persist_exists(PERSIST_PRECIP_MM))  s_precip_mm     = persist_read_int(PERSIST_PRECIP_MM);
     if (persist_exists(PERSIST_TNBLUE))     s_temp_neg_blue = persist_read_bool(PERSIST_TNBLUE);
+    if (persist_exists(PERSIST_TEMP_STYLE))   s_temp_style   = persist_read_int(PERSIST_TEMP_STYLE);
     if (persist_exists(PERSIST_DISABLE_ANIM)) s_disable_anim = persist_read_bool(PERSIST_DISABLE_ANIM);
     if (persist_exists(PERSIST_LP_ANIM))      s_lp_anim      = persist_read_bool(PERSIST_LP_ANIM);
     if (persist_exists(PERSIST_BAR_COLOR))    s_bar_hex      = persist_read_int(PERSIST_BAR_COLOR);
@@ -875,7 +930,7 @@ void handle_init(void)
 
     apply_weight();
 
-    // Overlay (topmost) that recolours sub-zero temperature fields blue.
+    // Overlay (topmost) that recolours temperature fields.
     weather_layer = layer_create(frame);
     layer_set_update_proc(weather_layer, weather_layer_update_proc);
     layer_add_child(root_layer, weather_layer);

@@ -6,15 +6,18 @@ to date when you change the build, structure, or the rendering engine.
 ## What this is
 
 **Turing** — a watchface for the **Pebble Time 2** (platform `emery`, 200×228)
-on the modern Pebble SDK. Four columns of scrambled sliding digits; the current
-24-hour time rolls into a red highlight bar. The repo root *is* the Pebble
-project (flattened — there is no `turing/` subdirectory).
+and the **Pebble Round 2** (platform `gabbro`, 260×260 round) on the modern
+Pebble SDK. Four columns of scrambled sliding digits; the current time (12 or
+24-hour, as set on the watch) rolls into a red highlight bar. The repo root *is*
+the Pebble project (flattened — there is no `turing/` subdirectory).
 
 ## Repo layout
 
 ```
-package.json        app metadata: UUID, displayName, targetPlatforms (emery only),
-                    messageKeys, watchapp.watchface flag, pebble-clay dependency
+package.json        app metadata: UUID, displayName, targetPlatforms (emery, gabbro),
+                    messageKeys, watchapp.watchface flag, @rebble/clay dependency;
+                    images.screenshot is the picture the phone app shows for a
+                    sideloaded .pbw (its URL names the release tag)
 wscript             waf build; derives ENABLE_TOUCH from the watchface flag (see below)
                     and writes src/pkjs/build-flags.js exposing that flag to the JS
 src/c/turing.c      the whole watchface (single file): render engine + config + weather
@@ -30,19 +33,19 @@ reference/          GIT-IGNORED, local-only. Enigma+ clone + Slides.of.Time.pbw.
 Git-ignored / regenerated: `build/`, `node_modules/`,
 `.lock-waf_linux_build`, `pebble_screenshot_*.png`, `src/pkjs/build-flags.js`.
 A clean checkout rebuilds fully (the build runs `npm install` to fetch
-pebble-clay and regenerates `build-flags.js`).
+@rebble/clay and regenerates `build-flags.js`).
 
 ## Dev environment & commands
 
-Building needs the `pebble` tool with the `emery` platform on your PATH. On
-NixOS, where the official Pebble SDK installer does not work, get the toolchain
-via [pebble.nix](https://github.com/pebble-dev/pebble.nix); otherwise use a
-modern Rebble / Core Devices SDK. With the tool available, run from the repo
-root:
+Building needs the `pebble` tool with the `emery` and `gabbro` platforms on your
+PATH. On NixOS, where the official Pebble SDK installer does not work, get the
+toolchain via [pebble.nix](https://github.com/pebble-dev/pebble.nix); otherwise
+use a modern Rebble / Core Devices SDK. With the tool available, run from the
+repo root:
 
 ```sh
-pebble build                                   # build (emery)
-pebble install --emulator emery                # run in the emulator
+pebble build                                   # build (emery + gabbro)
+pebble install --emulator emery                # run in the emulator (or gabbro)
 pebble install --emulator emery --logs         # + stream APP_LOG (reliable)
 pebble screenshot --emulator emery --no-open   # capture a screenshot
 pebble install --cloudpebble                   # install to a physical watch
@@ -121,13 +124,16 @@ animated so the selected digit sits in the time bar.
   sync. `set_digit` positions/animates the column (1000ms roll), unless
   `rolls_disabled()` (animation off, or low-power mode below `LOW_POWER_BATT_PCT`
   battery) — then it snaps straight to the target with no animation.
-- **Rows around the time** (`change_digits` places all four via `off`):
-  line 2 outer-top `off=-4`, line 3 top `-2`, line 4 TIME, line 5 bottom `+2`,
-  line 6 outer-bottom `+4`. The red bar (`time_box_layer`) is drawn at centre.
-  Line numbers are internal geometry only; the config UI names these rows
-  **Outer Top / Top / Middle / Bottom / Outer Bottom** (no line numbers).
+- **Rows around the time** (`change_digits` places all four via `off`): line 2
+  outer-top `off=-4`, line 3 top `-2`, line 4 TIME, line 5 bottom `+2`, line 6
+  outer-bottom `+4`. The bar (`time_box_layer`, red by default) is drawn at
+  centre. Line numbers are internal geometry only; the config UI names these
+  rows **Outer Top / Top / Middle / Bottom / Outer Bottom** (no line numbers).
 - Geometry constants: `DIGIT_ROW_H 60` (row step), `DIGIT_CENTER_OFF 40`,
   `TIME_BAR_HALF 30` (bar half-height), `BOLD_OFFSET 2` (faux-bold shadow x).
+- Round displays: the bar spans the whole width, but the columns keep emery's
+  200px (`ROUND_DIGITS_W`), centred by `digits_area()`, so that the rows next to
+  the time stay inside the circle.
 
 `display_time()` is the single reflow: restore scrambled ribbon, `compute_row`
 each configurable row, `change_digits` per column. Called on minute tick and
@@ -137,7 +143,7 @@ config/weather updates.
 
 Four half-row fields per row, left+right; values (must match `config.js` and the
 `FIELD_*` defines): `0` random, `1` day, `2` month, `3` ISO week, `4` battery %,
-`7` temp °C, `8` rain risk %, `9` rain mm. Left fields also offer **wide**
+`7` temperature, `8` rain risk %, `9` rain mm. Left fields also offer **wide**
 (fills the whole row, disables the right field): `5` year, `6` steps.
 `compute_row`/`compute_half`/`compute_wide` produce the digits; `field_is_wide`.
 
@@ -146,12 +152,13 @@ Four half-row fields per row, left+right; values (must match `config.js` and the
 Settings via [Clay](https://github.com/pebble/clay). Message keys (in
 `package.json` and read in `inbox_received`): `OUTER_TOP_{LEFT,RIGHT}`,
 `TOP_{LEFT,RIGHT}`, `BOTTOM_{LEFT,RIGHT}`, `OUTER_BOTTOM_{LEFT,RIGHT}`,
-`FONT_WEIGHT`, `BT_INVERT`, `TEMP_NEG_BLUE`, `DISABLE_ANIM`, `LOW_POWER_ANIM`,
-and the JS→watch `WEATHER_{TEMP,PRECIP_PCT,PRECIP_MM}`. Each user setting
-persists under a `PERSIST_*` key (1-16). `config.js` builds per-row sections via a `rowSection`
-helper; `custom-clay.js` disables a row's right select when its left is wide and
-wires the "reset to defaults" button (resets all fields in the form, then Save
-sends defaults to the watch — no watch-side reset code needed).
+`FONT_WEIGHT`, `BAR_COLOR`, `TEMP_STYLE`, `BT_INVERT`, `TEMP_NEG_BLUE`,
+`DISABLE_ANIM`, `LOW_POWER_ANIM`, and the JS→watch `WEATHER_{TEMP,PRECIP_PCT,PRECIP_MM}`. Each
+user setting persists under a `PERSIST_*` key (1-18). `config.js` builds per-row
+sections via a `rowSection` helper; `custom-clay.js` disables a row's right
+select when its left is wide and wires the "reset to defaults" button (resets
+all fields in the form, then Save sends defaults to the watch — no watch-side
+reset code needed).
 
 The **outer rows** (Outer Top / Outer Bottom) are only drag-reachable, so
 `config.js` omits their sections in watchface builds. It decides via the
@@ -175,12 +182,15 @@ settings, read `localStorage['clay-settings']` (see `weatherNeeded()`).
 ## Weather
 
 `index.js` fetches from [Open-Meteo](https://open-meteo.com/) using the phone's
-geolocation, only when a weather field is configured, and pushes
+geolocation, only when a weather field is configured, in the unit of the
+`TEMP_UNIT` setting (`C`/`F`, used on the phone only), and pushes
 temp/rain%/rain-mm to the watch. On **any** failure (no location, network/timeout,
 or bad response) it sends the sentinel `999` for all three; the watch renders a
 weather field whose value is `WEATHER_ERR` (999) as **"EE"** (via `GLYPH_E`)
 rather than scrambled digits. Sub-zero temps render blue (`weather_layer` /
-`draw_blue_temp`) because the font has no minus glyph.
+`draw_temp_digits`) because the font has no minus glyph. `TEMP_STYLE` can also
+mark the temperature in the bar colour: a block behind the white digits (drawn by
+the time bar layer, blue below zero) or coloured digits (drawn by `weather_layer`).
 
 ## Fonts
 

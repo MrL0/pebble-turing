@@ -1,7 +1,7 @@
 {
   "name": "turing",
   "author": "DonOregano",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "keywords": [
     "pebble-app"
   ],
@@ -14,6 +14,9 @@
     "uuid": "2a5f4c39-bdaf-4a91-afc9-7033e575324a",
     "sdkVersion": "3",
     "enableMultiJS": true,
+    "images": {
+      "screenshot": "https://raw.githubusercontent.com/MrL0/pebble-turing/v0.1.2/images/round2.png"
+    },
     "usesPermissions": [
       {
         "name": "Internet",
@@ -61,7 +64,8 @@
       "DISABLE_ANIM",
       "LOW_POWER_ANIM",
       "TEMP_UNIT",
-      "BAR_COLOR"
+      "BAR_COLOR",
+      "TEMP_STYLE"
     ],
     "resources": {
       "media": []

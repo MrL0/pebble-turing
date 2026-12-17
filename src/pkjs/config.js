@@ -112,6 +112,18 @@ config.push(
         ]
       },
       {
+        "type": "select",
+        "messageKey": "TEMP_STYLE",
+        "label": "Temperature style",
+        "description": "Marks the temperature with the bar color, so it's easy to tell from the other numbers.",
+        "defaultValue": "0",
+        "options": [
+          { "label": "Normal", "value": "0" },
+          { "label": "Block", "value": "1" },
+          { "label": "Colored digits", "value": "2" }
+        ]
+      },
+      {
         "type": "toggle",
         "messageKey": "TEMP_NEG_BLUE",
         "label": "Show negative temperatures in blue",

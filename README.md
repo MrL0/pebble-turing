@@ -1,16 +1,26 @@
 # Turing
 
-A **Pebble Time 2** (platform `emery`, 200×228) watchface: four columns of
-scrambled sliding digits with the current time (12 or 24-hour, as set on the watch) highlighted in a red
-bar, pared back toward a focused "Slides of Time" look and built on the
-Enigma+ sliding-digit engine.
+A **Pebble Time 2** (platform `emery`, 200×228) and **Pebble Round 2** (platform
+`gabbro`, 260×260) watchface: four columns of scrambled sliding digits with the
+current time highlighted in a red bar (12 or 24-hour, as set on the watch),
+pared back toward a focused "Slides of Time" look and built on the Enigma+
+sliding-digit engine.
 
-[![build](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml/badge.svg)](https://github.com/DonOregano/pebble-turing/actions/workflows/build.yml)
+![Turing on the Pebble Round 2 and the Pebble Time 2](images/turing.png)
 
-> **Compatibility:** Turing currently targets the **Pebble Time 2 (`emery`)
-> only.** Its layout is hand-tuned for the 200×228 display, so it is not built
-> for — and will not look right on — other Pebble models. Support for more
-> platforms may come later.
+This is a fork of [DonOregano/pebble-turing](https://github.com/DonOregano/pebble-turing),
+the original watchface by Lars Hagström. It adds:
+
+- Pebble Round 2 support
+- 12-hour time, if that is what the watch is set to
+- Fahrenheit
+- A color picker for the time bar
+- A style for the temperature (a block or colored digits), so it's easy to tell
+  from the battery
+
+> **Compatibility:** Turing targets the **Pebble Time 2 (`emery`)** and the
+> **Pebble Round 2 (`gabbro`)**. Its layout is hand-tuned for these displays, so
+> it is not built for — and will not look right on — other Pebble models.
 
 ## Features
 
@@ -18,15 +28,17 @@ Enigma+ sliding-digit engine.
 - **Configurable rows** around the time — Top and Bottom, plus Outer Top and
   Outer Bottom in touch (watchapp) builds — each split into a left and right
   two-digit field. Each field can show: day, month, ISO week number, battery %,
-  temperature (°C), rain risk % (12 h), rain amount mm (12 h), or random digits.
-  A left field can instead be a **wide** four-digit value (year or step count)
-  that fills the whole row. The outer rows are drag-revealed, so they only
-  appear in the config of touch builds.
+  temperature (°C or °F), rain risk % (12 h), rain amount mm (12 h), or random
+  digits. A left field can instead be a **wide** four-digit value (year or step
+  count) that fills the whole row. The outer rows are drag-revealed, so they
+  only appear in the config of touch builds.
 - **Weather** from your phone's location via PebbleKit JS ([Open-Meteo](https://open-meteo.com/)).
   A weather field shows `EE` if the fetch can't complete.
+- The temperature can stand out from the other numbers: on a block or with digits
+  in the color of the time bar.
 - Sub-zero temperatures are shown in blue (the number font has no minus glyph).
-- Digit weight (normal / faux-bold / bold), and optional colour inversion when
-  the phone connection is lost.
+- Digit weight (normal / faux-bold / bold), the colour of the time bar, and
+  optional colour inversion when the phone connection is lost.
 - **Low-power options** — turn off the per-minute sliding animation (digits then
   snap into place), either always or only below 15% battery, to extend battery life.
 - Settings via [Clay](https://github.com/pebble/clay), including a
@@ -35,25 +47,25 @@ Enigma+ sliding-digit engine.
 
 ## Install
 
-Prebuilt `.pbw` bundles are published on the
-[Releases](https://github.com/DonOregano/pebble-turing/releases) page, built
-automatically by CI for each tagged version. Download `turing.pbw` from the
-latest release and install it with the Pebble app (or `pebble install
---cloudpebble` / `pebble install --phone <ip>`). No toolchain needed to just
-run the watchface — building from source is only for development.
+Download `turing.pbw` from the
+[latest release](https://github.com/MrL0/pebble-turing/releases/latest) on your
+phone and open it with the Pebble app (or `pebble install --cloudpebble` /
+`pebble install --phone <ip>`). It isn't in the Pebble store, so it doesn't
+update by itself. It replaces the original Turing if you have it, and keeps your
+settings.
 
 ## Building
 
 Building needs a working modern Pebble SDK (Rebble / Core Devices) with the
-`emery` platform. On NixOS, where the official SDK installer does not work, get
-the toolchain (the `pebble` tool, emulator and ARM compiler) via
+`emery` and `gabbro` platforms. On NixOS, where the official SDK installer does
+not work, get the toolchain (the `pebble` tool, emulator and ARM compiler) via
 [pebble.nix](https://github.com/pebble-dev/pebble.nix).
 
 With the `pebble` tool on your PATH, run from the repo root:
 
 ```sh
 pebble build
-pebble install --emulator emery       # or --phone <ip> / --cloudpebble for a watch
+pebble install --emulator emery       # or gabbro, --phone <ip> / --cloudpebble for a watch
 ```
 
 CI (GitHub Actions, `.github/workflows/build.yml`) builds the watchface on every
